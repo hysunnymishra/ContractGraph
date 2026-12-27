@@ -9,12 +9,13 @@ import { apiNodeId } from "@/domain/dependencies/model";
 import { countChanges, type Comparison } from "@/domain/openapi/types";
 import { CompatibilityBadge } from "@/features/intelligence/comparison-details";
 import { useDependencyGraph } from "./use-graph";
+import { ImpactExplorer } from "./impact-explorer";
 
 function ImpactItem({ impact, comparison, names }: { impact: Impact; comparison: Comparison; names: Map<string, string> }) {
   return <article className="impact-item">
     <div className="impact-title"><Link className="api-name-link" href={"/dependencies?node=" + encodeURIComponent(impact.node.id)}>{impact.node.label}</Link>
       <span className="node-type-label">{impact.node.type}</span></div>
-    <p>{impact.status === "CONFIRMED" ? "Confirmed dependency affected" : "Potential downstream impact"} · {impact.finding.severity} severity</p>
+    <p>{impact.precision === "FIELD" && impact.status === "CONFIRMED" ? "Confirmed dependency affected" : "Potential downstream impact"} · {impact.finding.severity} severity</p>
     <div className="impact-finding"><CompatibilityBadge value={impact.finding.compatibility} />
       <Link className="text-link" href={"/changes/" + comparison.id + "?finding=" + encodeURIComponent(impact.finding.id)}>{impact.finding.explanation} <ArrowRight size={14} /></Link></div>
     <details className="impact-evidence"><summary>Dependency evidence</summary>
@@ -28,7 +29,7 @@ function ImpactItem({ impact, comparison, names }: { impact: Impact; comparison:
   </article>;
 }
 
-export function ImpactReport({ comparisonId }: { comparisonId: string }) {
+export function ImpactReport({ comparisonId, initialFinding }: { comparisonId: string; initialFinding?: string }) {
   const { graph, loading, error: graphError } = useDependencyGraph();
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [loadingComparison, setLoadingComparison] = useState(true);
@@ -45,24 +46,25 @@ export function ImpactReport({ comparisonId }: { comparisonId: string }) {
   if (error || graphError || !comparison) return <p className="error-banner" role="alert">{error || graphError || "Comparison not found."}</p>;
   const counts = countChanges(comparison.changes);
   const unique = (items: Impact[]) => new Set(items.map((item) => item.node.id)).size;
-  const confirmed = impacts.filter((item) => item.status === "CONFIRMED");
-  const inferred = impacts.filter((item) => item.status === "INFERRED");
+  const confirmed = impacts.filter((item) => item.status === "CONFIRMED" && item.precision === "FIELD");
+  const inferred = impacts.filter((item) => item.status === "INFERRED" || item.precision === "BROAD");
   const covered = new Set(impacts.map((item) => item.finding.id));
   return <>
     <Link className="text-link back-link" href={"/changes/" + comparison.id}><ArrowLeft size={15} /> Version comparison</Link>
     <div className="page-heading"><div><h1>Dependency impact</h1><p>{comparison.apiName} · {comparison.fromVersion} → {comparison.toVersion}</p></div></div>
+    <ImpactExplorer graph={graph} comparison={comparison} initialFinding={initialFinding} />
     <section className="panel impact-overview">
       <div className="panel-heading"><div><h2>Comparison summary</h2><p>{counts.breaking} breaking · {counts.review} review required · {counts.nonBreaking} non-breaking</p></div>
         <Link className="text-link" href={"/dependencies?node=" + encodeURIComponent(apiNodeId(comparison.apiId))}>View API in graph <ArrowRight size={15} /></Link></div>
       <div className="impact-stats">
-        {[["Affected nodes", unique(impacts)], ["Confirmed dependencies", unique(confirmed)], ["Inferred potential impacts", unique(inferred)],
+        {[["Affected nodes", unique(impacts)], ["Field-matched dependencies", unique(confirmed)], ["Potential impacts", unique(inferred)],
           ["Services", unique(impacts.filter((item) => item.node.type === "SERVICE"))],
           ["Workflows", unique(impacts.filter((item) => item.node.type === "WORKFLOW"))]].map(([label, value]) =>
           <div key={label}><strong>{value}</strong><span>{label}</span></div>)}
       </div>
       <p className="impact-disclaimer">A confirmed dependency indicates a recorded relationship. Operational effects still require verification. A node can appear in both groups for different findings.</p>
     </section>
-    {([{ title: "Confirmed dependencies", items: confirmed }, { title: "Potential downstream impact", items: inferred }]).map((group) =>
+    {([{ title: "Field-matched dependencies", items: confirmed }, { title: "Potential downstream impact", items: inferred }]).map((group) =>
       <section className="panel impact-group" key={group.title}><div className="panel-heading"><h2>{group.title}</h2></div>
         {group.items.length ? group.items.map((item) => <ImpactItem key={item.node.id + ":" + item.finding.id} impact={item} comparison={comparison} names={names} />) :
           <div className="empty-inline"><strong>No known dependency found</strong><p>Review the dependency map for missing relationships.</p></div>}

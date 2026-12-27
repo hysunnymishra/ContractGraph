@@ -7,16 +7,24 @@ export type NodeType = typeof nodeTypes[number];
 export type DependencyStatus = typeof statuses[number];
 export type Relationship = typeof relationships[number];
 export type Position = { x: number; y: number };
+export const criticalities = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNSPECIFIED"] as const;
+export type Criticality = typeof criticalities[number];
+export type ContractLocation = {
+  apiId: string; versionId: string; path: string; method: string;
+  direction: "request" | "response"; status?: string; media?: string; pointer: string;
+};
 
 export type DependencyNode = {
   id: string; type: NodeType; label: string; description: string;
   apiId?: string; path?: string; method?: string; demonstration?: boolean;
+  owner?: string; criticality?: Criticality; environment?: string;
   createdAt: string; updatedAt: string;
 };
 export type DependencyEdge = {
   id: string; source: string; target: string; relationship: Relationship;
   status: DependencyStatus; evidence: string; userConfirmed: boolean;
   confidence?: "LOW" | "MEDIUM" | "HIGH";
+  location?: ContractLocation;
   createdAt: string; updatedAt: string; demonstration?: boolean;
 };
 export type DependencyGraph = {
@@ -31,6 +39,9 @@ export const nodeInput = z.object({
   type: z.enum(["SERVICE", "INTEGRATION", "WORKFLOW"]),
   label: z.string().trim().min(1, "Enter a name").max(100),
   description: z.string().trim().max(1000),
+  owner: z.string().trim().max(100).optional(),
+  criticality: z.enum(criticalities).optional(),
+  environment: z.string().trim().max(80).optional(),
 });
 export const edgeInput = z.object({
   source: z.string().min(1, "Choose a source"),
@@ -40,6 +51,11 @@ export const edgeInput = z.object({
   evidence: z.string().trim().max(2000),
   userConfirmed: z.boolean(),
   confidence: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
+  location: z.object({
+    apiId: z.string().min(1), versionId: z.string().min(1), path: z.string().startsWith("/"),
+    method: z.string().min(1), direction: z.enum(["request", "response"]),
+    status: z.string().optional(), media: z.string().optional(), pointer: z.string().startsWith("/"),
+  }).optional(),
 }).superRefine((value, context) => {
   if (value.status === "CONFIRMED" && !value.evidence && !value.userConfirmed)
     context.addIssue({ code: "custom", path: ["evidence"], message: "Provide evidence or explicitly confirm this relationship." });
@@ -55,7 +71,9 @@ export function validateEdge(graph: DependencyGraph, input: unknown, editingId?:
   if (graph.nodes.some((node) => node.id === edge.target && (node.type === "API" || node.type === "ENDPOINT")))
     throw new Error("Choose a service, integration or workflow as the downstream target.");
   if (edge.source === edge.target) throw new Error("A node cannot depend on itself.");
-  if (graph.edges.some((item) => item.id !== editingId && item.source === edge.source && item.target === edge.target && item.relationship === edge.relationship))
+  if (edge.location && edge.source !== endpointNodeId(edge.location.apiId, edge.location.method, edge.location.path))
+    throw new Error("Field dependencies must start at their API endpoint.");
+  if (graph.edges.some((item) => item.id !== editingId && item.source === edge.source && item.target === edge.target && item.relationship === edge.relationship && JSON.stringify(item.location) === JSON.stringify(edge.location)))
     throw new Error("This relationship already exists. Edit the existing dependency.");
   return edge;
 }
@@ -63,6 +81,9 @@ export function validateEdge(graph: DependencyGraph, input: unknown, editingId?:
 export type GraphCommand =
   | { type: "sync"; nodes: DependencyNode[] }
   | { type: "node"; node: DependencyNode }
+  | { type: "updateNode"; node: DependencyNode }
+  | { type: "removeNode"; id: string }
+  | { type: "positions"; positions: Record<string, Position> }
   | { type: "edge"; edge: DependencyEdge }
   | { type: "removeEdge"; id: string }
   | { type: "position"; id: string; position: Position }
@@ -78,6 +99,24 @@ export function applyGraphCommand(graph: DependencyGraph, command: GraphCommand)
     nodeInput.parse(command.node);
     if (graph.nodes.some((node) => node.id === command.node.id)) throw new Error("Node already exists.");
     return { ...graph, nodes: [...graph.nodes, command.node] };
+  }
+  if (command.type === "updateNode") {
+    nodeInput.parse(command.node);
+    const existing = graph.nodes.find((node) => node.id === command.node.id);
+    if (!existing || !["SERVICE", "INTEGRATION", "WORKFLOW"].includes(existing.type) || existing.type !== command.node.type)
+      throw new Error("Only registered components can be edited.");
+    return { ...graph, nodes: graph.nodes.map((node) => node.id === existing.id ? command.node : node) };
+  }
+  if (command.type === "removeNode") {
+    const node = graph.nodes.find((item) => item.id === command.id);
+    if (!node || ["API", "ENDPOINT"].includes(node.type)) throw new Error("Only registered components can be removed.");
+    const positions = { ...graph.positions }; delete positions[command.id];
+    return { ...graph, positions, nodes: graph.nodes.filter((item) => item.id !== command.id),
+      edges: graph.edges.filter((edge) => edge.source !== command.id && edge.target !== command.id) };
+  }
+  if (command.type === "positions") {
+    const ids = new Set(graph.nodes.map((node) => node.id));
+    return { ...graph, positions: { ...graph.positions, ...Object.fromEntries(Object.entries(command.positions).filter(([id]) => ids.has(id))) } };
   }
   if (command.type === "edge") {
     const exists = graph.edges.some((edge) => edge.id === command.edge.id);

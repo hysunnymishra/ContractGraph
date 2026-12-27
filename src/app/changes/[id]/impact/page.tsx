@@ -1,6 +1,7 @@
 import { ImpactReport } from "@/features/dependencies/impact-report";
 
-export default async function ImpactPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ImpactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ finding?: string }> }) {
   const { id } = await params;
-  return <ImpactReport comparisonId={id} />;
+  const { finding } = await searchParams;
+  return <ImpactReport comparisonId={id} initialFinding={finding} />;
 }

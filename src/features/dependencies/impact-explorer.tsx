@@ -1,0 +1,103 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Dialog } from "@/components/dialog";
+import { analyzeImpact, type Impact } from "@/domain/dependencies/impact";
+import { criticalities, type DependencyGraph } from "@/domain/dependencies/model";
+import { createImpactReport, recommendations, reportMarkdown } from "@/domain/dependencies/report";
+import type { Comparison } from "@/domain/openapi/types";
+import { CompatibilityBadge } from "@/features/intelligence/comparison-details";
+
+function ExportPreview({ graph, comparison, simulated, close }: { graph: DependencyGraph; comparison: Comparison; simulated: boolean; close: () => void }) {
+  const [format, setFormat] = useState<"json" | "md">("json");
+  const report = useMemo(() => createImpactReport(graph, comparison, simulated), [graph, comparison, simulated]);
+  const content = format === "json" ? JSON.stringify(report, null, 2) : reportMarkdown(report);
+  function download() {
+    const url = URL.createObjectURL(new Blob([content], { type: format === "json" ? "application/json" : "text/markdown" }));
+    const link = document.createElement("a"); link.href = url; link.download = "contractgraph-impact." + format; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return <Dialog title="Export preview" description="Review the sanitized report before sharing. Free-form evidence and raw contracts are excluded." onClose={close}>
+    <label className="field">Format<select value={format} onChange={(event) => setFormat(event.target.value === "md" ? "md" : "json")}>
+      <option value="json">JSON</option><option value="md">Markdown</option></select></label>
+    <pre className="report-preview">{content}</pre>
+    <div className="dialog-actions"><button className="button secondary" onClick={close}>Close</button><button className="button primary" onClick={download}>Download report</button></div>
+  </Dialog>;
+}
+
+function ImpactEntry({ impact, graph }: { impact: Impact; graph: DependencyGraph }) {
+  const names = new Map(graph.nodes.map((node) => [node.id, node.label]));
+  const highlight = impact.evidence.map((edge) => edge.id).join(",");
+  return <article className="impact-item">
+    <div className="impact-title"><strong>{impact.node.label}</strong><span className="node-type-label">{impact.node.type}</span></div>
+    <p>{impact.direct ? "Direct" : "Indirect"} · {impact.status} evidence · {impact.precision === "FIELD" ? "Field match" : "Broad dependency, potential impact"}</p>
+    <p>Owner · {impact.node.owner || "Unassigned"} · Criticality · {impact.node.criticality || "UNSPECIFIED"}</p>
+    <details className="impact-evidence"><summary>Dependency evidence</summary>
+      <ol>{impact.evidence.map((edge) => <li key={edge.id}>
+        <Link className="text-link" href={"/dependencies?edge=" + encodeURIComponent(edge.id)}>{names.get(edge.source)} → {names.get(edge.target)}</Link>
+        <span> · {edge.status} · {edge.relationship}</span><p>{edge.evidence || "Explicit user confirmation"}</p>
+      </li>)}</ol>
+      {impact.alternatives.length > 0 && <p>Alternative route · {impact.alternatives[0].map((edge) => names.get(edge.target)).join(" → ")}</p>}
+    </details>
+    <Link className="text-link" href={"/dependencies?highlight=" + encodeURIComponent(highlight) + "&node=" + encodeURIComponent(impact.node.id)}>Highlight graph path</Link>
+  </article>;
+}
+
+export function ImpactExplorer({ graph, comparison, simulated = false, initialFinding }: { graph: DependencyGraph; comparison: Comparison; simulated?: boolean; initialFinding?: string }) {
+  const [findingId, setFindingId] = useState(comparison.changes.find((item) => item.id === initialFinding)?.id || comparison.changes[0]?.id || "");
+  const [criticality, setCriticality] = useState("ALL");
+  const [distance, setDistance] = useState("ALL");
+  const [evidence, setEvidence] = useState("ALL");
+  const [selected, setSelected] = useState("");
+  const [drawer, setDrawer] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const impacts = useMemo(() => analyzeImpact(graph, comparison), [graph, comparison]);
+  const finding = comparison.changes.find((item) => item.id === findingId);
+  const matches = impacts.filter((item) => item.finding.id === findingId);
+  const visible = matches.filter((item) => (criticality === "ALL" || (item.node.criticality || "UNSPECIFIED") === criticality) &&
+    (distance === "ALL" || (distance === "DIRECT") === item.direct) && (evidence === "ALL" || item.status === evidence));
+  const inspected = visible.find((item) => item.node.id === selected) || visible[0];
+  const uncovered = comparison.changes.filter((change) => !impacts.some((item) => item.finding.id === change.id)).length;
+  const high = new Set(impacts.filter((item) => ["HIGH", "CRITICAL"].includes(item.node.criticality || "")).map((item) => item.node.id)).size;
+  return <section className="panel explorer-panel">
+    <div className="panel-heading"><div><h2>{simulated ? "Simulated impact" : "Impact Explorer"}</h2>
+      <p>{simulated ? "Read-only preview. No contract or graph changes are saved." : "Explore recorded dependencies for each contract finding."}</p></div>
+      <button className="button secondary" onClick={() => setExporting(true)}>Export preview</button></div>
+    <p className="impact-disclaimer">{uncovered} findings without known downstream matches · {high} high or critical components to review. Recorded dependencies do not prove runtime failure.</p>
+    {comparison.changes.length ? <>
+      <label className="field">Schema finding<select value={findingId} onChange={(event) => setFindingId(event.target.value)}>
+        {comparison.changes.map((item) => <option key={item.id} value={item.id}>{item.method.toUpperCase()} {item.path} · {item.explanation}</option>)}</select></label>
+      {finding && <div className="impact-item"><CompatibilityBadge value={finding.compatibility} />
+        <h3>What changed</h3><p><code>{finding.location}</code></p>
+        <div className="explorer-values"><div><strong>Previous</strong><pre>{JSON.stringify(finding.oldValue, null, 2)}</pre></div>
+          <div><strong>New</strong><pre>{JSON.stringify(finding.newValue, null, 2)}</pre></div></div>
+        <h3>Why it matters</h3><p>{finding.explanation}</p>
+        {!simulated && <Link className="text-link" href={"/changes/" + comparison.id + "?finding=" + encodeURIComponent(finding.id)}>Open original finding</Link>}
+        <strong>Suggested validation</strong><ul>{recommendations(finding).map((action) => <li key={action}>{action}</li>)}</ul>
+      </div>}
+      <div className="explorer-filters">
+        <label className="field">Criticality<select value={criticality} onChange={(event) => setCriticality(event.target.value)}>
+          <option value="ALL">All</option>{criticalities.map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label className="field">Impact distance<select value={distance} onChange={(event) => setDistance(event.target.value)}>
+          <option value="ALL">All</option><option value="DIRECT">Direct</option><option value="INDIRECT">Indirect</option></select></label>
+        <label className="field">Dependency evidence<select value={evidence} onChange={(event) => setEvidence(event.target.value)}>
+          <option value="ALL">All</option><option value="CONFIRMED">Confirmed</option><option value="INFERRED">Inferred</option></select></label>
+      </div>
+      <div className="explorer-workspace">
+        <div className="explorer-results">
+          {visible.length ? visible.map((item) => <button className="explorer-result" key={item.node.id}
+            aria-pressed={inspected?.node.id === item.node.id} onClick={() => { setSelected(item.node.id); setDrawer(true); }}>
+            <strong>{item.node.label}</strong><span>{item.node.type} · {item.direct ? "Direct" : "Indirect"} · {item.node.criticality || "UNSPECIFIED"}</span>
+          </button>) : <p className="empty-inline">No matching dependencies. Coverage may be incomplete.</p>}
+        </div>
+        {inspected && <aside className={"explorer-inspector" + (drawer ? " drawer-open" : "")} aria-label="Impact details" tabIndex={-1}
+          onKeyDown={(event) => { if (event.key === "Escape") setDrawer(false); }}>
+          <button className="button secondary inspector-close" onClick={() => setDrawer(false)}>Close details</button>
+          <h3>Impact details</h3><ImpactEntry impact={inspected} graph={graph} />
+        </aside>}
+      </div>
+    </> : <p className="empty-inline">No contract changes detected.</p>}
+    {exporting && <ExportPreview graph={graph} comparison={comparison} simulated={simulated} close={() => setExporting(false)} />}
+  </section>;
+}

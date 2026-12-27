@@ -8,6 +8,7 @@ import { useWorkspace } from "@/features/catalog/workspace-provider";
 import { formatTimestamp } from "@/components/view-parts";
 import { intelligenceStore } from "@/data/intelligence-store";
 import type { SpecVersion } from "@/domain/openapi/types";
+import { ImpactSimulation } from "@/features/dependencies/impact-simulation";
 
 export function ApiDetails({ apiId }: { apiId: string }) {
   const { catalog, ready, updateVersion } = useWorkspace();
@@ -20,6 +21,7 @@ export function ApiDetails({ apiId }: { apiId: string }) {
   const [progress, setProgress] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<{ original: SpecVersion; proposed: SpecVersion }>();
   const load = useCallback(async () => {
     const records = await intelligenceStore.versions(apiId);
     records.sort((a, b) => b.importedAt.localeCompare(a.importedAt) || b.version.localeCompare(a.version, "en", { numeric: true }));
@@ -104,13 +106,19 @@ export function ApiDetails({ apiId }: { apiId: string }) {
         <div className="compare-controls">
           {([{ label: "Original version", value: from, set: setFrom }, { label: "New version", value: to, set: setTo }]).map((field) =>
             <label className="field" key={field.label}>{field.label}
-              <select value={field.value} onChange={(event) => field.set(event.target.value)}>
+              <select value={field.value} onChange={(event) => { field.set(event.target.value); setPreview(undefined); }}>
                 {versions.map((version) => <option key={version.id} value={version.id}>{version.version} · {version.filename}</option>)}
               </select>
             </label>)}
           <button className="button primary" disabled={from === to || Boolean(progress)} onClick={() => void compare()}><GitCompareArrows size={16} /> Compare versions</button>
+          <button className="button secondary" disabled={from === to || Boolean(progress)} onClick={() => {
+            const original = versions.find((item) => item.id === from);
+            const proposed = versions.find((item) => item.id === to);
+            if (original && proposed) setPreview({ original, proposed });
+          }}>Preview impact</button>
         </div>}
     </section>
+    {preview && <ImpactSimulation apiName={api.name} original={preview.original} proposed={preview.proposed} close={() => setPreview(undefined)} />}
     <section className="panel version-panel">
       <div className="panel-heading"><div><h2>Specification versions <span className="count-badge">{versions.length}</span></h2><p>Local import history</p></div></div>
       {versions.length ? <div className="table-scroll"><table className="api-table"><thead><tr><th>Version</th><th>Source</th><th>OpenAPI</th><th>Imported</th><th>SHA-256</th><th>Validation</th></tr></thead>

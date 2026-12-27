@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { Activity, Bell, Boxes, ChevronDown, ChevronRight, Command, GitBranch, LayoutDashboard, Layers3, Menu, Search, Settings2, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Activity, Bell, Boxes, ChevronDown, ChevronRight, Command, GitBranch, LayoutDashboard, Layers3, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings2, X } from "lucide-react";
 import { useWorkspace } from "@/features/catalog/workspace-provider";
 import { AddApiDialog } from "@/features/catalog/add-api-dialog";
 import { Dialog } from "@/components/dialog";
@@ -15,6 +15,22 @@ const navigation = [
   { href: "/dependencies", label: "Dependencies", icon: GitBranch },
   { href: "/settings", label: "Settings", icon: Settings2 },
 ];
+const sidebarKey = "contractgraph.sidebar.collapsed";
+function subscribeSidebar(listener: () => void) {
+  window.addEventListener("storage", listener);
+  window.addEventListener("contractgraph-sidebar", listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener("contractgraph-sidebar", listener);
+  };
+}
+function sidebarSnapshot() {
+  try { return localStorage.getItem(sidebarKey) === "true"; } catch { return false; }
+}
+function toggleSidebar() {
+  try { localStorage.setItem(sidebarKey, String(!sidebarSnapshot())); } catch { return; }
+  window.dispatchEvent(new Event("contractgraph-sidebar"));
+}
 
 export function BrandMark({ small = false }: { small?: boolean }) {
   return <span className={small ? "brand-mark small" : "brand-mark"} aria-hidden="true">
@@ -49,7 +65,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { catalog, ready, modal, setModal, error, notice, dismissNotice } = useWorkspace();
   const [popover, setPopover] = useState<"workspace" | "notifications" | "profile" | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const current = navigation.find((item) => item.href === pathname)?.label || "Overview";
+  const collapsed = useSyncExternalStore(subscribeSidebar, sidebarSnapshot, () => false);
+  const current = navigation.find((item) => pathname === item.href || pathname.startsWith(item.href + "/"))?.label || "Overview";
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -61,14 +78,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [setModal]);
   function toggle(which: typeof popover) { setPopover(popover === which ? null : which); }
-  return <div className="app-shell" data-workspace-ready={ready}>
+  return <div className={"app-shell" + (collapsed ? " sidebar-collapsed" : "")} data-workspace-ready={ready}>
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <aside className={"sidebar" + (mobileOpen ? " mobile-open" : "")}>
-      <Link href="/dashboard" className="brand" onClick={() => setMobileOpen(false)}><BrandMark /><span>ContractGraph</span></Link>
+      <Link href="/dashboard" className="brand" aria-label="ContractGraph home" onClick={() => setMobileOpen(false)}><BrandMark /><span>ContractGraph</span></Link>
       <div className="sidebar-body">
         <div className="section-label">Workspace</div>
         <div className="popover-anchor">
-          <button className="workspace-switch" onClick={() => toggle("workspace")} aria-expanded={popover === "workspace"}>
+          <button className="workspace-switch" title="Workspace settings" aria-label="Acme Engineering workspace" onClick={() => toggle("workspace")} aria-expanded={popover === "workspace"}>
             <span className="workspace-icon"><Boxes size={18} /></span>
             <span className="workspace-text"><strong>Acme Engineering</strong><small>Demo workspace</small></span>
             <ChevronDown size={15} />
@@ -77,14 +94,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <div className="section-label nav-label">Platform</div>
         <nav aria-label="Main navigation" className="navigation">
-          {navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={pathname === href ? "nav-link active" : "nav-link"}
-            aria-current={pathname === href ? "page" : undefined} onClick={() => { setMobileOpen(false); setPopover(null); }}>
+          {navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} title={label} aria-label={label} className={pathname === href || pathname.startsWith(href + "/") ? "nav-link active" : "nav-link"}
+            aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined} onClick={() => { setMobileOpen(false); setPopover(null); }}>
             <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
             {label === "Changes" && catalog.activity.some((item) => item.kind === "Breaking change") && <span className="nav-indicator" />}
           </Link>)}
         </nav>
       </div>
       <div className="sidebar-footer">
+        <button className="sidebar-toggle" onClick={toggleSidebar} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+          {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}<span>Collapse sidebar</span>
+        </button>
         <div className="local-indicator"><span /> Local workspace</div>
         <div className="sidebar-profile"><span className="avatar">CG</span><span><strong>Workspace user</strong><small>Local session</small></span></div>
       </div>

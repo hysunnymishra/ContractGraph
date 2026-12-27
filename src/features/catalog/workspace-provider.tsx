@@ -8,6 +8,7 @@ import { intelligenceStore } from "@/data/intelligence-store";
 import { customerSamples } from "@/data/customer-samples";
 import type { SpecVersion } from "@/domain/openapi/types";
 import { demoOrdersId, demoOrdersSpecs } from "@/data/orders-demo";
+import { paymentDemoId, paymentSpecs } from "@/data/payments-demo";
 
 type WorkspaceContext = {
   catalog: CatalogState;
@@ -21,6 +22,7 @@ type WorkspaceContext = {
   clearDemo: () => Promise<void>;
   registerExample: () => Promise<void>;
   registerOrdersExample: () => Promise<void>;
+  registerPaymentsExample: () => Promise<SpecVersion>;
   updateVersion: (version: SpecVersion) => void;
 };
 const Context = createContext<WorkspaceContext | null>(null);
@@ -123,7 +125,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       environment: "Development", version: versions[1].version, status: "Unassessed", updatedAt: now,
     }, ...latest.apis] })) throw new Error("The example API could not be saved.");
   }
-  return <Context.Provider value={{ catalog, ready, error, addApi, modal, setModal, clearDemo, registerExample, registerOrdersExample, updateVersion, notice, dismissNotice: () => setNotice(null) }}>{children}</Context.Provider>;
+  async function registerPaymentsExample() {
+    const existing = (await intelligenceStore.versions(paymentDemoId)).find((item) => item.version === "1.0.0");
+    if (existing && readSnapshot().catalog.apis.some((api) => api.id === paymentDemoId)) return existing;
+    const { createSpecVersion } = await import("@/domain/openapi/import");
+    const { compareContracts } = await import("@/domain/openapi/compare");
+    const versions = await Promise.all(paymentSpecs.map((text, index) => createSpecVersion(text, "fictional-payments-" + index + ".json", paymentDemoId, true)));
+    await intelligenceStore.saveVersions(versions);
+    await intelligenceStore.saveComparison({
+      id: "contractgraph-demo-payments-comparison", apiId: paymentDemoId, apiName: "Payment Processing API",
+      fromId: versions[0].id, toId: versions[1].id, fromVersion: versions[0].version, toVersion: versions[1].version,
+      createdAt: new Date().toISOString(), changes: compareContracts(versions[0].contract, versions[1].contract),
+    });
+    const latest = readSnapshot().catalog;
+    if (!persist({ ...latest, demonstration: true, activity: [{
+      id: crypto.randomUUID(), apiId: paymentDemoId, apiName: "Payment Processing API",
+      kind: "Breaking change", detail: "Fictional response property removed", createdAt: new Date().toISOString(),
+    }, ...latest.activity], apis: [{ id: paymentDemoId, name: "Payment Processing API",
+      provider: "Fictional example", baseUrl: "https://example.com/payments", environment: "Development",
+      version: "2.0.0", status: "Unassessed", updatedAt: new Date().toISOString() }, ...latest.apis.filter((api) => api.id !== paymentDemoId)] }))
+      throw new Error("The fictional example could not be saved.");
+    return versions[0];
+  }
+  return <Context.Provider value={{ catalog, ready, error, addApi, modal, setModal, clearDemo, registerExample, registerOrdersExample, registerPaymentsExample, updateVersion, notice, dismissNotice: () => setNotice(null) }}>{children}</Context.Provider>;
 }
 
 export function useWorkspace() {

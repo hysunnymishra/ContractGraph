@@ -5,14 +5,26 @@ const databaseName = "contractgraph-intelligence";
 
 export function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 2);
-    request.onupgradeneeded = () => {
+    const request = indexedDB.open(databaseName, 3);
+    request.onupgradeneeded = (event) => {
       for (const name of ["versions", "comparisons"] as const) {
         if (request.result.objectStoreNames.contains(name)) continue;
         const store = request.result.createObjectStore(name, { keyPath: "id" });
         store.createIndex("apiId", "apiId");
       }
       if (!request.result.objectStoreNames.contains("dependencyGraph")) request.result.createObjectStore("dependencyGraph");
+      if (event.oldVersion === 2 && request.transaction) {
+        const store = request.transaction.objectStore("dependencyGraph");
+        const graph = store.get("workspace");
+        graph.onsuccess = () => {
+          if (!graph.result) return;
+          const existing = graph.result;
+          if (Array.isArray(existing.nodes)) {
+            existing.nodes = existing.nodes.map((node: { criticality?: string }) => ({ ...node, criticality: node.criticality || "UNSPECIFIED" }));
+            store.put(existing, "workspace");
+          }
+        };
+      }
     };
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close();

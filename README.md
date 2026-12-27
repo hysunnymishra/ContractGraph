@@ -42,14 +42,17 @@ Open http://localhost:3000. For a production build, run `pnpm build` followed by
 
 1. Open Dependencies and select **Add component** to register a service, integration or workflow.
 2. Select **Register dependency** and choose an upstream source and downstream target. Record evidence and mark the relationship confirmed or inferred.
-3. Select a relationship to edit or remove it. Drag nodes to save their positions.
-4. Open a saved comparison and select **Analyze impact** to inspect recorded paths and their evidence. A confirmed relationship does not establish operational impact.
+3. Select a relationship to edit or remove it. Connect handles to register a relationship, or use the dialog. Drag nodes to save their positions.
+4. For a field dependency, choose an endpoint and enable **Track a specific contract field**. Select an imported version and field.
+5. Open a saved comparison and select **Analyze impact** to inspect recorded paths and their evidence. A confirmed relationship does not establish operational impact.
 
-For a fictional graph and comparison, select **Load fictional example** in Dependencies, then open the Orders API comparison in Changes.
+Use **Preview impact** on an API details page to simulate two versions without saving. Use **Export preview** in the Impact Explorer to review a report.
+
+For the payment demonstration, select **Load payment example** in Dependencies. For another fictional graph and comparison, select **Load fictional example** in Dependencies, then open the Orders API comparison in Changes.
 
 ## Classification
 
-The comparison engine uses directional rules. For example, narrowing accepted request values can break callers, while widening possible response values can break consumers. Unsupported or uncertain schema changes require review. Locations refer to the normalized contract and may differ from the original document. See [Compatibility rules](docs/compatibility.md) for scope and limitations.
+The comparison engine uses directional rules. For example, narrowing accepted request values can break callers, while widening possible response values can break consumers. Unsupported or uncertain schema changes require review. Locations refer to the normalized contract and may differ from the original document. See [Compatibility rules](docs/compatibility.md) for scope and limitations. See [Dependency intelligence](docs/dependency-intelligence.md) for field tracking, traversal, migration and export details.
 
 ## Checks
 

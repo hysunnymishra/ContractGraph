@@ -13,7 +13,7 @@ const labels: Record<Compatibility, string> = {
 export function CompatibilityBadge({ value }: { value: Compatibility }) {
   return <span className={"compat-badge " + value.toLowerCase()}>{labels[value]}</span>;
 }
-function ChangeEvidence({ change, selected }: { change: Change; selected: boolean }) {
+function ChangeEvidence({ change, selected, comparisonId }: { change: Change; selected: boolean; comparisonId: string }) {
   return <details className="change-evidence" open={selected || undefined}>
     <summary><span className="change-summary"><CompatibilityBadge value={change.compatibility} />
       <strong>{change.explanation}</strong><small>{change.method.toUpperCase()} {change.path}</small></span><ChevronDown size={17} /></summary>
@@ -22,6 +22,7 @@ function ChangeEvidence({ change, selected }: { change: Change; selected: boolea
       <p className="pointer">Location <code>{change.location}</code></p>
       <div className="evidence-values">{[{ label: "Original", value: change.oldValue }, { label: "Updated", value: change.newValue }].map((item) =>
         <div key={item.label}><strong>{item.label}</strong><pre>{JSON.stringify(item.value, null, 2)}</pre></div>)}</div>
+      <Link className="text-link" href={"/changes/" + encodeURIComponent(comparisonId) + "/impact?finding=" + encodeURIComponent(change.id)}>Explore this finding’s impact</Link>
     </div>
   </details>;
 }
@@ -74,7 +75,7 @@ export function ComparisonDetails({ comparisonId, selectedFinding }: { compariso
           <option>All operations</option>{operations.map((value) => <option key={value}>{value}</option>)}
         </select></label>
       </div>
-      {filtered.length ? filtered.map((change) => <ChangeEvidence key={change.id} change={change} selected={change.id === selectedFinding} />) :
+      {filtered.length ? filtered.map((change) => <ChangeEvidence key={change.id} change={change} comparisonId={comparisonId} selected={change.id === selectedFinding} />) :
         <div className="empty-inline"><strong>{comparison.changes.length ? "No matching changes" : "No contract changes detected"}</strong></div>}
     </section>
     <div className="detail-footer"><Link className="text-link" href={"/apis/" + encodeURIComponent(comparison.apiId)}>View API versions</Link></div>
