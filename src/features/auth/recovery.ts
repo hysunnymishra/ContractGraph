@@ -14,3 +14,16 @@ export function verifyRecoveryToken(token: string, userId: string, secret: strin
   const received = Buffer.from(sig);
   return expected.length === received.length && timingSafeEqual(expected,received);
 }
+
+// Bind a recovery request to the email returned by the verified PKCE exchange.
+export function recoveryIntent(email: string, secret: string, now = Date.now()) {
+  const expiry = String(Math.floor(now / 1000 + 600));
+  return expiry+"."+sign("recovery-intent:"+expiry+":"+email.trim().toLowerCase(), secret);
+}
+export function verifyRecoveryIntent(token: string, email: string, secret: string, now = Date.now()) {
+  const [expiry, signature, extra] = token.split(".");
+  if (extra || !/^\d+$/.test(expiry || "") || Number(expiry) <= now / 1000 || !signature) return false;
+  const expected = Buffer.from(sign("recovery-intent:"+expiry+":"+email.trim().toLowerCase(), secret));
+  const received = Buffer.from(signature);
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}

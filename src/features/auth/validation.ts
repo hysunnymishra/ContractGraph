@@ -12,7 +12,7 @@ export const resetSchema = z.object({ password: passwordSchema, confirm: z.strin
 export const onboardingSchema = z.object({
   organization: z.string().trim().min(1).max(120), workspace: z.string().trim().min(1).max(120),
 });
-export type FormState = { error?: string; fields?: Record<string, string>; success?: string };
+export type FormState = { error?: string; fields?: Record<string, string>; success?: string; retryAt?: number };
 export function validationErrors(error: z.ZodError): FormState {
   const fields: Record<string, string> = {};
   for (const issue of error.issues) {

@@ -2,16 +2,20 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { createServer } from "node:net";
+import { createServer, createConnection } from "node:net";
+import { setDefaultResultOrder } from "node:dns";
 import { chromium, expect } from "@playwright/test";
 import pg from "pg";
 import { localContext, localStatus, root } from "./local-supabase.mjs";
 
-let stage = "isolation", browser, server, pool, email;
+setDefaultResultOrder("ipv4first");
+let stage = "isolation", browser, server, pool, email, diagnosticPage;
 const fixtureEmails = [];
 const origin = "http://localhost:3000";
+const testNonce = randomBytes(24).toString("hex");
 const capture = process.env.CG_CAPTURE_SCREENSHOTS === "1";
 const captureB = process.env.CG_CAPTURE_PHASE_64B === "1";
+const defaultEmails = process.env.CG_DEFAULT_AUTH_EMAILS === "1";
 const production = process.env.CG_AUTH_PRODUCTION === "1";
 const screenshotDir = join(root, "docs/screenshots/phase-6-4");
 const password = "Test-"+randomBytes(20).toString("base64url");
@@ -30,7 +34,14 @@ async function shotB(page, name) {
 }
 async function waitForServer() {
   for (let i=0;i<120;i++) {
-    try { if ((await fetch(origin)).ok) return; } catch { /* Starting */ }
+    const listening = await new Promise(resolve => {
+      const socket = createConnection({host:"127.0.0.1",port:3000});
+      socket.setTimeout(1000);
+      socket.once("connect",()=>{ socket.destroy(); resolve(true); });
+      socket.once("error",()=>{ socket.destroy(); resolve(false); });
+      socket.once("timeout",()=>{ socket.destroy(); resolve(false); });
+    });
+    if (listening) return;
     if (server.exitCode !== null) throw new Error();
     await new Promise(r=>setTimeout(r,1000));
   }
@@ -40,13 +51,16 @@ async function messageLink(mail, subject, recipient = email) {
   for (let i=0;i<45;i++) {
     const response = await fetch(mail+"/api/v1/messages");
     const list = await response.json();
-    const msg = list.messages?.find(m => m.Subject === subject && m.To?.some(t=>t.Address === recipient));
+    const msg = list.messages?.find(m => (defaultEmails ? (subject.includes("Confirm") ? /confirm/i.test(m.Subject) : /reset|recovery/i.test(m.Subject)) : m.Subject === subject) && m.To?.some(t=>t.Address === recipient));
     if (msg) {
       const detail = await (await fetch(mail+"/api/v1/message/"+encodeURIComponent(msg.ID))).json();
       const match = (detail.HTML || "").match(/href="([^"]+)"/);
       if (!match) throw new Error();
       const link = new URL(match[1].replaceAll("&amp;","&"));
-      if (link.origin !== origin || link.pathname !== "/auth/confirm") throw new Error();
+      if (defaultEmails) {
+        const api = new URL(localStatus().api);
+        if (link.origin !== api.origin || link.pathname !== "/auth/v1/verify") throw new Error();
+      } else if (link.origin !== origin || link.pathname !== "/auth/confirm") throw new Error();
       return link.href;
     }
     await new Promise(r=>setTimeout(r,1000));
@@ -67,7 +81,7 @@ try {
     probe.listen(3000,"127.0.0.1",()=>probe.close(resolve));
   });
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
-    NODE_ENV: production ? "production" : "development", NEXT_TELEMETRY_DISABLED: "1", CG_LOCAL_AUTH_TEST: "1",
+    NODE_ENV: production ? "production" : "development", NEXT_TELEMETRY_DISABLED: "1", CG_LOCAL_AUTH_TEST: "1", CG_LOCAL_AUTH_BUILD: "1", CG_LOCAL_TEST_NONCE: testNonce,
     NEXT_PUBLIC_SUPABASE_URL: api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
     APP_URL: origin, AUTH_FLOW_SECRET: randomBytes(48).toString("base64url"),
     ...(production ? { CG_LOCAL_AUTH_PRODUCTION: "1", CG_LOCAL_AUTH_BUILD: "1" } : {}) };
@@ -79,12 +93,17 @@ try {
   }
   server = spawn(next, production ? ["start","--hostname","127.0.0.1","--port","3000"] :
     ["dev","--webpack","--hostname","127.0.0.1","--port","3000"], { cwd: root, env, stdio: "ignore" });
+  stage = "local server readiness";
   await waitForServer();
-  browser = await chromium.launch();
+  stage = "browser launch";
+  browser = await chromium.launch({ args: ["--host-resolver-rules=MAP localhost 127.0.0.1"] });
+  stage = "browser context";
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
+  diagnosticPage = page;
   stage = "public pages and protected routes";
-  await page.goto(origin);
+  const initialResponse = await page.goto(origin);
+  if (initialResponse?.headers()["x-contractgraph-local-test"] !== testNonce) throw new Error();
   await expect(page.getByRole("heading",{name:"Know what breaks before you ship."})).toBeVisible();
   if (capture) {
     await page.goto(origin+"/demo/settings");
@@ -211,7 +230,8 @@ try {
   stage = "expired confirmation";
   await pool.query("update auth.users set confirmation_sent_at=now()-interval '2 hours' where email=$1",[strangerEmail]);
   await strangerPage.goto(strangerConfirm);
-  await expect(strangerPage.getByText("This link is invalid, expired or already used.",{exact:false})).toBeVisible();
+  if (defaultEmails) await expect(strangerPage).toHaveURL(/\/login\?error=callback/);
+  else await expect(strangerPage.getByText("This link is invalid, expired or already used.",{exact:false})).toBeVisible();
   await pool.query("update auth.users set confirmation_sent_at=now() where email=$1",[strangerEmail]);
   stage = "unauthorized workspace";
   await strangerPage.goto(strangerConfirm);
@@ -240,19 +260,35 @@ try {
   await expect(ep).toHaveURL(/\/login$/);
   await expired.close();
   stage = "used confirmation and logout";
-  await page.goto(confirm);
-  await expect(page.getByText("This link is invalid, expired or already used.", {exact:false})).toBeVisible();
+  const used = await browser.newContext();
+  const usedPage = await used.newPage();
+  await usedPage.goto(confirm);
+  if (defaultEmails) await expect(usedPage).toHaveURL(/\/login\?error=callback/);
+  else await expect(usedPage.getByText("This link is invalid, expired or already used.", {exact:false})).toBeVisible();
+  await used.close();
   await page.goto(origin+"/dashboard");
   await page.locator(".account-menu summary").click();
   await page.getByRole("button",{name:"Sign out"}).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto(origin+"/dashboard");
   await expect(page).toHaveURL(/\/login$/);
-  stage = "resend cooldown";
+  stage = "verified login and recovery authorization";
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password",{exact:true}).fill(password);
+  await page.getByRole("button",{name:"Sign in",exact:true}).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto(origin+"/reset-password?type=recovery");
+  await expect(page.getByText("This recovery link is invalid or expired.",{exact:false})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Update password"})).toHaveCount(0);
+  await page.goto(origin+"/dashboard");
+  await page.locator(".account-menu summary").click();
+  await page.getByRole("button",{name:"Sign out"}).click();
+  await expect(page).toHaveURL(/\/login$/);
+  stage = "resend confirmation";
   await page.goto(origin+"/verify-email");
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button",{name:"Resend confirmation"}).click();
-  await expect(page.getByRole("button",{name:/Resend in/})).toBeDisabled();
+  await expect(page.getByRole("status")).toContainText("If confirmation is needed");
   stage = "password recovery";
   await page.goto(origin+"/forgot-password");
   await shot(page,"05-forgot-password");
@@ -260,7 +296,22 @@ try {
   await page.getByRole("button",{name:"Send recovery email"}).click();
   await expect(page.getByRole("status")).toContainText("If an account exists");
   const recovery = await messageLink(mail,"Reset your ContractGraph password");
-  await page.goto(recovery);
+  if (defaultEmails) {
+    // A different browser cannot exchange the code without the initiating verifier.
+    const other = await browser.newContext();
+    const otherPage = await other.newPage();
+    let callback;
+    otherPage.on("request", request => {
+      const url = new URL(request.url());
+      if (url.origin === origin && url.pathname === "/auth/callback" && url.searchParams.has("code")) callback = url.href;
+    });
+    await otherPage.goto(recovery);
+    await expect(otherPage).toHaveURL(/\/login\?error=callback/);
+    await other.close();
+    if (!callback) throw new Error();
+    // Exchange the still-unused code in the initiating browser.
+    await page.goto(callback);
+  } else await page.goto(recovery);
   await expect(page).toHaveURL(/\/reset-password$/);
   await shot(page,"06-reset-password");
   await shotB(page,"10-password-recovery");
@@ -318,6 +369,14 @@ try {
   console.log("Local browser authentication scenarios passed.");
 } catch {
   console.error("Local browser authentication check failed at:", stage);
+  if (diagnosticPage && !diagnosticPage.isClosed()) {
+    const path = new URL(diagnosticPage.url()).pathname;
+    const allowed = ["/", "/signup", "/login", "/verify-email", "/onboarding", "/dashboard", "/forgot-password", "/reset-password", "/auth/callback", "/auth/confirm"];
+    console.error("Current route:", allowed.includes(path) ? path : "other");
+    const known = ["Unable to register now.", "Authentication is temporarily unavailable.", "Check the highlighted fields."];
+    const errorText = await diagnosticPage.locator(".form-error").allTextContents();
+    console.error("Form error category:", known.findIndex(message => errorText.some(text => text.includes(message))));
+  }
   process.exitCode = 1;
 } finally {
   if (browser) await browser.close();

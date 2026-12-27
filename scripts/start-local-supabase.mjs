@@ -12,10 +12,11 @@ mkdirSync(join(sandbox, "home"), { recursive: true });
 writeFileSync(join(sandbox, ".contractgraph-local"), "contractgraph-local-v1\n", { mode: 0o600 });
 for (const name of ["config.jsonc", "migrations", "tests", "templates"])
   cpSync(join(root, "supabase", name), join(project, "supabase", name), { recursive: true });
-if (process.env.CG_SHORT_AUTH_SESSIONS === "1") {
+if (process.env.CG_SHORT_AUTH_SESSIONS === "1" || process.env.CG_DEFAULT_AUTH_EMAILS === "1") {
   const file = join(project, "supabase/config.jsonc");
   const config = JSON.parse(readFileSync(file, "utf8"));
-  config.auth.jwt_expiry = 120;
+  if (process.env.CG_SHORT_AUTH_SESSIONS === "1") config.auth.jwt_expiry = 120;
+  if (process.env.CG_DEFAULT_AUTH_EMAILS === "1") delete config.auth.email.template;
   writeFileSync(file, JSON.stringify(config, null, 2));
 }
 const env = { PATH: process.env.PATH, HOME: join(sandbox, "home"),

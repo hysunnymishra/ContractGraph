@@ -6,9 +6,11 @@ The public landing page lives at `/`. Login, signup, confirmation instructions, 
 
 ## Flow
 
-Signup sends a confirmation email. The template links to `/auth/confirm`, which verifies a token hash and establishes a cookie session. Recovery uses the same handler with the recovery type. A short-lived signed, HTTP-only cookie binds password replacement to the verified recovery user. Successful replacement signs out sessions and returns the user to login. The callback route supports PKCE code exchange for future compatible flows and redirects only to fixed internal destinations.
+Signup and recovery request the default Supabase verification link with a redirect to `/auth/callback`. The SSR SDK exchanges the returned PKCE code using the initiating browser's cookie. Recovery requires the SDK's recovery event and a signed, email-bound, ten-minute server intent before a user-bound recovery cookie is issued. Successful replacement signs out sessions and returns the user to login. The optional `/auth/confirm` route also supports custom token-hash templates. Both routes redirect only to fixed internal destinations. See [Supabase configuration](supabase-auth-configuration.md) for hosted settings and same-browser requirements.
 
 After authentication, membership lookup selects the dashboard or onboarding. The existing organization RPC creates the organization and owner atomically. Workspace insertion uses a deterministic, server-keyed identifier. Retries recover the same organization and workspace after interruption or simultaneous submissions. The server never accepts a user ID or role from the form. Keep the signing secret stable while onboarding is in progress.
+
+Signup, confirmation resend and recovery display a rate-limit message when Supabase returns an email limit code or HTTP 429. The form honors a valid `Retry-After` when available. Without it, the application does not estimate a reset time or retry automatically. Non-password fields remain populated after an error.
 
 The existing local application lives under `/demo`. Its original browser storage keys and IndexedDB records are preserved. Demo routes do not use authenticated workspace data or upload browser records. Legacy feature URLs redirect to the corresponding demo routes.
 

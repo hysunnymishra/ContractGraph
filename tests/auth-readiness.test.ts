@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateAuthSettings, maskEmail } from "@/features/auth/settings";
-import { recoveryToken, verifyRecoveryToken } from "@/features/auth/recovery";
+import { recoveryToken, verifyRecoveryToken, recoveryIntent, verifyRecoveryIntent } from "@/features/auth/recovery";
 import { authorizedOrganizations } from "@/features/auth/cloud-data";
 import { paymentPreview } from "@/features/landing/payment-preview";
 
@@ -26,6 +26,13 @@ describe("authentication readiness",()=>{
     expect(verifyRecoveryToken(token,"user-a",secret,1600000)).toBe(false);
     expect(verifyRecoveryToken(token,"user-b",secret,1000000)).toBe(false);
     expect(verifyRecoveryToken(token+"x","user-a",secret,1000000)).toBe(false);
+  });
+  it("binds recovery intent to a verified email and expires it",()=>{
+    const intent = recoveryIntent("engineer@example.test",secret,1000000);
+    expect(verifyRecoveryIntent(intent,"engineer@example.test",secret,1000000)).toBe(true);
+    expect(verifyRecoveryIntent(intent,"other@example.test",secret,1000000)).toBe(false);
+    expect(verifyRecoveryIntent(intent+"x","engineer@example.test",secret,1000000)).toBe(false);
+    expect(verifyRecoveryIntent(intent,"engineer@example.test",secret,1600000)).toBe(false);
   });
   it("excludes organizations and workspaces without membership",()=>{
     const result = authorizedOrganizations([{organization_id:"a",role:"viewer"}],

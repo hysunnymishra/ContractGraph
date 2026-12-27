@@ -14,35 +14,27 @@ Set `APP_URL=http://localhost:3000` for local development. An explicit origin is
 
 ## Auth dashboard
 
-Enable email/password signups and email confirmation. Set the minimum password length to 8 and align any additional password rules with the form guidance. Configure a production SMTP provider, rate limits and email security before launch.
+Enable email/password signups and **Confirm email**. Set the minimum password length to 8 and align additional password rules with the form guidance. Keep confirmation enabled. Configure rate limits and review the built-in email provider's recipient restrictions and delivery limits. Custom SMTP is optional for this development flow and recommended for production delivery.
 
-Set the Site URL to `http://localhost:3000` for development. Add these exact redirect URLs to the allowlist.
+Set the Site URL to `http://localhost:3000`. Add these exact redirect URLs to the allowlist.
 
 - `http://localhost:3000/auth/callback`
 - `http://localhost:3000/auth/confirm`
 - `http://localhost:3000/reset-password`
 
-For production, use the HTTPS application origin and corresponding exact URLs. Maintain separate development and production projects where possible.
+The default signup and recovery emails link to Supabase's verification endpoint. The application requests `/auth/callback` as the redirect destination. Supabase returns a one-time code, which the SSR SDK exchanges using the PKCE verifier stored in the initiating browser. Open the email in that same browser and profile. A different device, cleared cookies, expired or used links require a new request. Recovery additionally requires a short-lived signed, email-bound intent and a verified recovery event. An ordinary session or URL parameter cannot authorize a password change.
 
-## Email templates
+No template edits or paid email service are required for this flow. Supabase's built-in provider sends only to addresses belonging to the project's organization team and has a very low rate limit. It is intended for demonstration and development. Configure custom SMTP and appropriate rate limits when wider delivery is needed. Disable email link tracking if it rewrites verification links. Email scanners may consume one-time links.
 
-In Authentication → Email Templates, replace the Confirm signup body with
+The optional files in `supabase/templates/` support the existing token-hash verification route when custom templates are available. They are unnecessary for hosted default emails. Use HTTPS and the corresponding exact origins and redirects in production. Keep development and production projects separate.
 
-```html
-<h2>Confirm your ContractGraph account</h2>
-<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=signup">Confirm email</a></p>
-```
+See [Supabase email delivery restrictions](https://supabase.com/docs/guides/auth/auth-smtp) and the official [PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow), [password authentication](https://supabase.com/docs/guides/auth/passwords), and [email templates](https://supabase.com/docs/guides/auth/auth-email-templates) documentation.
 
-Replace the Reset password body with
+## Development
 
-```html
-<h2>Reset your ContractGraph password</h2>
-<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=recovery">Choose a new password</a></p>
-```
+For the hosted development project, configure `.env.local` and run `pnpm dev`. Use an allowed recipient and open the link in the browser that requested it. The application does not change hosted settings.
 
-Set the subjects to “Confirm your ContractGraph account” and “Reset your ContractGraph password”. The matching local templates are in `supabase/templates/`. Ensure Site URL has no trailing slash. Do not substitute the default ConfirmationURL for these token-hash links.
-
-See [Supabase SSR guidance](https://supabase.com/docs/guides/auth/server-side/nextjs) and [email template documentation](https://supabase.com/docs/guides/auth/auth-email-templates). Test actual email delivery and redirect configuration in an authorized environment before production.
+For isolated local testing, run `CG_DEFAULT_AUTH_EMAILS=1 pnpm start:db:local`, set `CG_SUPABASE_SANDBOX` to the printed directory, and run `CG_DEFAULT_AUTH_EMAILS=1 pnpm test:auth:browser`. This uses the local mail catcher and fictional accounts. Stop the sandbox with `pnpm stop:db:local` with the same sandbox variable.
 
 ## Generate a local signing key on macOS
 
@@ -67,4 +59,4 @@ os.chmod(path, 0o600)
 PYKEY
 ```
 
-Set the two public Supabase values from the development project's dashboard directly in your local environment file. Keep the signing key stable across application instances. Email confirmation and matching templates are required for the confirmation flow. A custom SMTP provider is recommended for reliable hosted delivery and required for delivery to arbitrary recipients when the default provider restricts recipients. Check provider rate limits and configure allowed recipients for development. The application requires passwords of 8–72 characters. Set the provider minimum to 8 and avoid incompatible additional rules. For development, test with an authorized recipient and inspect the received links. The isolated local Supabase mail catcher can exercise the flows without sending real email.
+Set the two public Supabase values from the development project's dashboard directly in your local environment file. Keep the signing key stable across application instances. Email confirmation is required for the confirmation flow. A custom SMTP provider is recommended for reliable hosted delivery and required for delivery to arbitrary recipients when the default provider restricts recipients. Check provider rate limits and configure allowed recipients for development. The application requires passwords of 8–72 characters. Set the provider minimum to 8 and avoid incompatible additional rules. For development, test with an authorized recipient and inspect the received links. The isolated local Supabase mail catcher can exercise the flows without sending real email.

@@ -4,13 +4,19 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { maskEmail } from "./settings";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { appOrigin, authReady, clearRecovery, destination, onboardingIds, requireUser, validRecovery } from "./server";
+import { appOrigin, authReady, clearRecovery, destination, markRecoveryIntent, onboardingIds, requireUser, validRecovery } from "./server";
 import { emailSchema, loginSchema, onboardingSchema, resetSchema, signupSchema, validationErrors, type FormState } from "./validation";
+import { emailRateLimit, observeAuthFetch } from "./email-rate-limit";
 
 function fields(data: FormData, names: string[]) {
   return Object.fromEntries(names.map(name => [name, typeof data.get(name) === "string" ? data.get(name) : ""]));
 }
 const unavailable = { error: "Authentication is temporarily unavailable. Please try again later." };
+async function emailClient() {
+  let retryAfter: string | null = null;
+  const client = await createServerSupabaseClient(observeAuthFetch(value => { retryAfter = value; }));
+  return { client, limited: (error: { code?: string; status?: number } | null) => emailRateLimit(error, retryAfter) };
+}
 
 export async function login(_previous: FormState, form: FormData): Promise<FormState> {
   const parsed = loginSchema.safeParse(fields(form, ["email","password"]));
@@ -26,11 +32,13 @@ export async function signup(_previous: FormState, form: FormData): Promise<Form
   const parsed = signupSchema.safeParse(fields(form, ["name","email","password","confirm"]));
   if (!parsed.success) return validationErrors(parsed.error);
   if (!authReady()) return unavailable;
-  const client = await createServerSupabaseClient();
+  const { client, limited } = await emailClient();
   const { data, error } = await client.auth.signUp({
     email: parsed.data.email, password: parsed.data.password,
-    options: { data: { full_name: parsed.data.name }, emailRedirectTo: appOrigin()+"/auth/confirm" },
+    options: { data: { full_name: parsed.data.name }, emailRedirectTo: appOrigin()+"/auth/callback" },
   });
+  const rateLimit = limited(error);
+  if (rateLimit) return rateLimit;
   if (error && error.code !== "user_already_exists") return { error: "Unable to register now. Please try again later." };
   if (data.session && data.user) redirect(await destination(data.user.id));
   const masked = maskEmail(parsed.data.email);
@@ -42,15 +50,24 @@ export async function resend(_previous: FormState, form: FormData): Promise<Form
   const parsed = emailSchema.safeParse(form.get("email"));
   if (!parsed.success) return { fields: { email: "Enter a valid email address." }, error: "Check your email address." };
   if (!authReady()) return unavailable;
-  await (await createServerSupabaseClient()).auth.resend({ type: "signup", email: parsed.data,
-    options: { emailRedirectTo: appOrigin()+"/auth/confirm" } });
+  const { client, limited } = await emailClient();
+  const { error } = await client.auth.resend({ type: "signup", email: parsed.data,
+    options: { emailRedirectTo: appOrigin()+"/auth/callback" } });
+  const rateLimit = limited(error);
+  if (rateLimit) return rateLimit;
+  if (error) return unavailable;
   return { success: "If confirmation is needed, an email will arrive shortly." };
 }
 export async function forgot(_previous: FormState, form: FormData): Promise<FormState> {
   const parsed = emailSchema.safeParse(form.get("email"));
   if (!parsed.success) return { fields: { email: "Enter a valid email address." }, error: "Check your email address." };
   if (!authReady()) return unavailable;
-  await (await createServerSupabaseClient()).auth.resetPasswordForEmail(parsed.data, { redirectTo: appOrigin()+"/auth/confirm" });
+  const { client, limited } = await emailClient();
+  const { error } = await client.auth.resetPasswordForEmail(parsed.data, { redirectTo: appOrigin()+"/auth/callback" });
+  const rateLimit = limited(error);
+  if (rateLimit) return rateLimit;
+  if (error) return unavailable;
+  if (!error) await markRecoveryIntent(parsed.data);
   return { success: "If an account exists, a recovery email will arrive shortly." };
 }
 export async function reset(_previous: FormState, form: FormData): Promise<FormState> {

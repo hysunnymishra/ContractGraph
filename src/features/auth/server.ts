@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import { recoveryToken, verifyRecoveryToken } from "./recovery";
+import { recoveryToken, verifyRecoveryToken, recoveryIntent, verifyRecoveryIntent } from "./recovery";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -72,4 +72,21 @@ export async function validRecovery(userId: string) {
 }
 export async function clearRecovery() {
   (await cookies()).set(recoveryCookie, "", { httpOnly: true, path: "/reset-password", maxAge: 0, sameSite: "lax" });
+}
+
+const intentCookie = "cg-recovery-intent";
+export async function markRecoveryIntent(email: string) {
+  const secret = settings()?.secret;
+  if (!secret) throw new Error("Authentication setup is incomplete.");
+  (await cookies()).set(intentCookie, recoveryIntent(email, secret), {
+    httpOnly: true, secure: appOrigin().startsWith("https:"), sameSite: "lax", path: "/auth/callback", maxAge: 600,
+  });
+}
+export async function consumeRecoveryIntent(email: string) {
+  const store = await cookies();
+  const token = store.get(intentCookie)?.value;
+  const secret = settings()?.secret;
+  store.set(intentCookie, "", { httpOnly: true, secure: appOrigin().startsWith("https:"),
+    sameSite: "lax", path: "/auth/callback", maxAge: 0 });
+  return !!token && !!secret && verifyRecoveryIntent(token, email, secret);
 }

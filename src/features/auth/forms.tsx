@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { login, signup, resend, forgot, reset, onboard } from "./actions";
 import type { FormState } from "./validation";
@@ -41,20 +41,32 @@ function InputField({ field, error }: { field: Field; error?: string }) {
 
 export function AuthForm({ kind }: { kind: keyof typeof definitions }) {
   const definition = definitions[kind];
-  const [state, action, pending] = useActionState(definition.action, {});
-  const [cooldown, setCooldown] = useState(0);
+  const submitting = useRef(false);
+  const [waiting, setWaiting] = useState(false);
+  const [state, action, pending] = useActionState(async (previous: FormState, form: FormData) => {
+    try {
+      const result = await definition.action(previous, form);
+      setWaiting((result.retryAt ?? 0) > Date.now());
+      return result;
+    }
+    finally { submitting.current = false; }
+  }, {});
   useEffect(() => {
-    if (kind !== "resend" || !state.success) return;
-    const end = Date.now()+60000;
-    const timer = window.setInterval(() => setCooldown(Math.max(0, Math.ceil((end-Date.now())/1000))), 1000);
-    return () => window.clearInterval(timer);
-  }, [kind, state]);
-  return <form action={action} className="auth-form">
+    const remaining = (state.retryAt ?? 0) - Date.now();
+    if (remaining <= 0) return;
+    const timer = window.setTimeout(() => setWaiting(false), remaining);
+    return () => window.clearTimeout(timer);
+  }, [state.retryAt]);
+  return <form action={action} className="auth-form" onSubmit={event => {
+    if (submitting.current || waiting) { event.preventDefault(); return; }
+    submitting.current = true;
+  }}>
     {definition.fields.map((field: Field) => <InputField key={field.name} field={field} error={state.fields?.[field.name]} />)}
     {state.error && <p className="form-error" role="alert">{state.error}</p>}
+    {waiting && state.retryAt && <p role="status">You can try again after {new Date(state.retryAt).toLocaleString()}.</p>}
     {state.success && <p className="form-success" role="status">{state.success}</p>}
-    <button className="button primary auth-submit" disabled={pending || cooldown > 0}>
-      {pending ? "Please wait…" : cooldown > 0 ? "Resend in "+cooldown+"s" : definition.button}
+    <button className="button primary auth-submit" disabled={pending || waiting}>
+      {pending ? "Please wait…" : definition.button}
     </button>
   </form>;
 }

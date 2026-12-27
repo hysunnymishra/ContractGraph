@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { authReady, destination } from "@/features/auth/server";
+import { authReady, consumeRecoveryIntent, destination, markRecovery } from "@/features/auth/server";
 
 export async function GET(request: NextRequest) {
   const go = (path: string) => {
@@ -12,8 +12,23 @@ export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   if (!authReady() || !code) return go("/login?error=callback");
   try {
-    const { data, error } = await (await createServerSupabaseClient()).auth.exchangeCodeForSession(code);
-    if (error || !data.user) return go("/login?error=callback");
-    return go(await destination(data.user.id));
+    const client = await createServerSupabaseClient();
+    let recovery = false;
+    const { data: subscription } = client.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" && session) recovery = true;
+    });
+    let result;
+    try { result = await client.auth.exchangeCodeForSession(code); }
+    finally { subscription.subscription.unsubscribe(); }
+    if (result.error || !result.data.user || !result.data.session) return go("/login?error=callback");
+    if (recovery) {
+      if (!result.data.user.email || !await consumeRecoveryIntent(result.data.user.email)) {
+        await client.auth.signOut({ scope: "local" });
+        return go("/forgot-password?error=recovery");
+      }
+      await markRecovery(result.data.user.id);
+      return go("/reset-password");
+    }
+    return go(await destination(result.data.user.id));
   } catch { return go("/login?error=callback"); }
 }
