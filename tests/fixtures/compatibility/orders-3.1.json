@@ -1,0 +1,47 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Order Management API", "version": "2.0.0" },
+  "paths": {
+    "/orders/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/OrderId" }],
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Order details",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } }
+          }
+        }
+      },
+      "patch": {
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } }
+        },
+        "responses": { "204": { "description": "Updated" } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "OrderId": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+    },
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "required": ["id", "lines"],
+        "properties": {
+          "id": { "type": "string" },
+          "note": { "type": ["string", "null"] },
+          "lines": { "type": "array", "items": { "$ref": "#/components/schemas/Line" } }
+        }
+      },
+      "Line": {
+        "type": "object",
+        "properties": {
+          "sku": { "type": "string" },
+          "related": { "$ref": "#/components/schemas/Line" }
+        }
+      }
+    }
+  }
+}
