@@ -9,7 +9,7 @@ import { environments, selectApis } from "@/domain/catalog";
 import { formatDate, PageHeading, StatusBadge } from "@/components/view-parts";
 
 export function Registry() {
-  const { catalog, setModal, registerExample } = useWorkspace();
+  const { catalog, ready, setModal, registerExample } = useWorkspace();
   const [exampleState, setExampleState] = useState("");
   async function loadExample() {
     setExampleState("Loading example…");
@@ -22,10 +22,10 @@ export function Registry() {
   const [sort, setSort] = useState("Recently updated");
   const apis = selectApis(catalog.apis, query, environment, sort);
   return <>
-    <PageHeading title="API registry" description="Manage the APIs and specifications in your workspace." demo={catalog.demonstration} action={() => setModal("add")} />
+    <PageHeading title="API registry" description="Manage the APIs and specifications in your workspace." demo={catalog.demonstration} actionDisabled={!ready} action={() => setModal("add")} />
     {!catalog.apis.some((api) => api.id === "customer-example") && <div className="example-callout">
       <span>Explore the workflow with two fictional customer API specifications.</span>
-      <button className="button secondary" disabled={exampleState === "Loading example…"} onClick={() => void loadExample()}>{exampleState === "Loading example…" ? exampleState : "Load example API"}</button>
+      <button className="button secondary" disabled={!ready || exampleState === "Loading example…"} onClick={() => void loadExample()}>{exampleState === "Loading example…" ? exampleState : "Load example API"}</button>
     </div>}
     {exampleState && exampleState !== "Loading example…" && <p className="error-banner" role="alert">{exampleState}</p>}
     <section className="panel registry-panel">

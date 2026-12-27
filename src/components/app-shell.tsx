@@ -46,7 +46,7 @@ function SearchDialog() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { catalog, modal, setModal, error, notice, dismissNotice } = useWorkspace();
+  const { catalog, ready, modal, setModal, error, notice, dismissNotice } = useWorkspace();
   const [popover, setPopover] = useState<"workspace" | "notifications" | "profile" | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const current = navigation.find((item) => item.href === pathname)?.label || "Overview";
@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [setModal]);
   function toggle(which: typeof popover) { setPopover(popover === which ? null : which); }
-  return <div className="app-shell">
+  return <div className="app-shell" data-workspace-ready={ready}>
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <aside className={"sidebar" + (mobileOpen ? " mobile-open" : "")}>
       <Link href="/dashboard" className="brand" onClick={() => setMobileOpen(false)}><BrandMark /><span>ContractGraph</span></Link>

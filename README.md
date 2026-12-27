@@ -1,26 +1,55 @@
 # ContractGraph
 
-ContractGraph is an API and integration dependency intelligence workspace. Phase 2 adds local OpenAPI imports, version management and evidence based contract comparisons to the Phase 1 application.
+ContractGraph is a local workspace for understanding how API contract changes may affect the services and workflows that consume them. It compares OpenAPI versions and connects findings to a manually maintained dependency graph so engineers can investigate downstream impact.
 
-## Start locally
+## Current features
 
-Use Node.js 24 and pnpm 11.
+- Register APIs and import OpenAPI 3.0 and 3.1 JSON or YAML specifications up to 5 MB.
+- Compare imported versions and inspect classified findings, rule IDs, locations and old and new values.
+- Register services, integrations and workflows. API and endpoint nodes are derived from the local catalog and imported contracts.
+- Record, edit and remove directed relationships with confirmed or inferred status and evidence.
+- Explore and arrange the graph, filter nodes and relationships, and inspect impact paths for saved comparisons.
+
+## Architecture
+
+Next.js App Router serves the interface. React and TypeScript implement the workspace, with Tailwind CSS and shared UI styles. React Flow renders the dependency graph. Zod validates input, YAML and Ajv support specification parsing and validation, and the domain modules normalize and compare contracts. The impact engine traverses recorded relationships with cycle detection. The catalog lives in localStorage, while versions, comparisons and graph data live in IndexedDB.
+
+- `src/app` contains routes.
+- `src/features` and `src/components` contain interfaces and shared components.
+- `src/domain/openapi` and `src/domain/dependencies` contain comparison and impact logic.
+- `src/data` contains browser persistence and fictional examples.
+- `tests` and `e2e` contain Vitest and Playwright tests.
+
+## Getting started
+
+Use Node.js 24 and pnpm 11. The project pins pnpm in `package.json`.
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. For a production build, run `pnpm build` followed by `pnpm start`.
 
-## Try a comparison
+## Import and compare
 
-1. Open API Registry and select **Load example API** to import two fictional customer specifications.
-2. Open **Example Customer API** and select **Compare versions**.
-3. Expand a change to inspect its rule, pointer and values. Use the filters to focus on an operation or classification.
-4. Open Changes to revisit saved comparisons.
+1. In API Registry, add an API and open its details, or select **Load example API** for two fictional contracts.
+2. Select **Import specification** for each version. Specification URLs are stored as references and are not fetched.
+3. Choose the original and new versions and select **Compare versions**.
+4. Expand a finding to inspect its evidence. Use Changes to reopen saved comparisons.
 
-For your own specifications, register an API, open its details and use **Import specification**. JSON and YAML files for OpenAPI 3.0.x and 3.1.x are supported up to 5 MB. Specification URLs in the registry remain references and are never fetched.
+## Explore dependencies
+
+1. Open Dependencies and select **Add component** to register a service, integration or workflow.
+2. Select **Register dependency** and choose an upstream source and downstream target. Record evidence and mark the relationship confirmed or inferred.
+3. Select a relationship to edit or remove it. Drag nodes to save their positions.
+4. Open a saved comparison and select **Analyze impact** to inspect recorded paths and their evidence. A confirmed relationship does not establish operational impact.
+
+For a fictional graph and comparison, select **Load fictional example** in Dependencies, then open the Orders API comparison in Changes.
+
+## Classification
+
+The comparison engine uses directional rules. For example, narrowing accepted request values can break callers, while widening possible response values can break consumers. Unsupported or uncertain schema changes require review. Locations refer to the normalized contract and may differ from the original document. See [Compatibility rules](docs/compatibility.md) for scope and limitations.
 
 ## Checks
 
@@ -28,29 +57,17 @@ For your own specifications, register an API, open its details and use **Import 
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm exec playwright install chromium
+pnpm test:e2e
 pnpm build
 ```
 
-For browser tests, install Chromium once.
+## Storage and limitations
 
-```bash
-pnpm exec playwright install chromium
-pnpm test:e2e
-```
+Data stays in the current browser profile. Browser storage can be cleared or evicted, so retain original specifications separately. Normalized contracts and findings are retained locally. Avoid importing confidential contracts into shared browser profiles. Settings can clear the local workspace.
 
-## Structure
+There is no authentication, shared tenant storage, cloud persistence, automatic monitoring or automated test generation. Dependencies are recorded manually. Impact results reflect the available graph and require verification with component owners. Schema comparison does not prove full JSON Schema equivalence.
 
-- `src/app` contains routes and shared styles.
-- `src/components` contains reusable interface components.
-- `src/features` contains catalog and intelligence interfaces.
-- `src/domain/openapi` contains parsing, normalization, comparison and rules.
-- `src/data` contains localStorage catalog persistence, IndexedDB intelligence storage and examples.
-- `tests` and `e2e` contain unit and browser tests.
+## Roadmap
 
-See [Compatibility rules](docs/compatibility.md) for classification policy and supported scope.
-
-## Local data
-
-The API catalog uses browser localStorage. Imported contracts and comparison results use IndexedDB. Settings can clear both stores. Data is local to the browser and is not shared with other users. The normalized contract is retained for reproducible comparisons. Keep the original file separately for fields outside the comparison scope.
-
-The workspace starts with labelled demonstration data. Monitoring, dependency editing, authentication and shared persistence remain future work. Supabase is unconfigured and no external services are required.
+Potential next steps include authenticated multi-tenant persistence, access controls, integration discovery and richer remediation workflows. These are not implemented.

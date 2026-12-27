@@ -1,6 +1,7 @@
 import { ComparisonDetails } from "@/features/intelligence/comparison-details";
 
-export default async function ComparisonPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ComparisonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ finding?: string }> }) {
   const { id } = await params;
-  return <ComparisonDetails comparisonId={id} />;
+  const { finding } = await searchParams;
+  return <ComparisonDetails comparisonId={id} selectedFinding={finding} />;
 }

@@ -23,7 +23,7 @@ export default function SettingsPage() {
       <div className="settings-row"><div><strong>Browser data</strong><p>{catalog.apis.length} APIs stored in this browser. Clearing removes all local entries.</p></div>
         <button className="button secondary" onClick={() => setConfirm(true)}>Clear workspace</button></div>
     </section>
-    {confirm && <Dialog title="Clear local workspace?" description="This removes all API entries and activity saved in this browser." onClose={() => setConfirm(false)}>
+    {confirm && <Dialog title="Clear local workspace?" description="This removes API entries, comparisons and dependency data saved in this browser." onClose={() => setConfirm(false)}>
       <div className="dialog-actions"><button className="button secondary" onClick={() => setConfirm(false)}>Cancel</button>
         <button className="button primary" onClick={() => void clearWorkspace()}>Clear workspace</button></div>
     </Dialog>}

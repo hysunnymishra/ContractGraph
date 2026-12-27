@@ -13,13 +13,13 @@ export function formatTimestamp(value: string) {
 export function StatusBadge({ status }: { status: ApiStatus }) {
   return <span className={"status-badge " + status.toLowerCase()}><span />{status}</span>;
 }
-export function PageHeading({ title, description, action, demo }: {
-  title: string; description: string; action?: () => void; demo?: boolean;
+export function PageHeading({ title, description, action, actionDisabled, demo }: {
+  title: string; description: string; action?: () => void; actionDisabled?: boolean; demo?: boolean;
 }) {
   return <div className="page-heading">
     <div><div className="heading-line"><h1>{title}</h1>{demo && <span className="demo-badge"><span /> Demo data</span>}</div>
       <p>{description}</p></div>
-    {action && <button className="button primary" onClick={action}><Plus size={17} /> Add API</button>}
+    {action && <button className="button primary" disabled={actionDisabled} onClick={action}><Plus size={17} /> Add API</button>}
   </div>;
 }
 export function ActivityIcon({ kind }: { kind: Activity["kind"] }) {

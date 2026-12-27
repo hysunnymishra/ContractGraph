@@ -13,8 +13,8 @@ const labels: Record<Compatibility, string> = {
 export function CompatibilityBadge({ value }: { value: Compatibility }) {
   return <span className={"compat-badge " + value.toLowerCase()}>{labels[value]}</span>;
 }
-function ChangeEvidence({ change }: { change: Change }) {
-  return <details className="change-evidence">
+function ChangeEvidence({ change, selected }: { change: Change; selected: boolean }) {
+  return <details className="change-evidence" open={selected || undefined}>
     <summary><span className="change-summary"><CompatibilityBadge value={change.compatibility} />
       <strong>{change.explanation}</strong><small>{change.method.toUpperCase()} {change.path}</small></span><ChevronDown size={17} /></summary>
     <div className="evidence-body">
@@ -25,7 +25,7 @@ function ChangeEvidence({ change }: { change: Change }) {
     </div>
   </details>;
 }
-export function ComparisonDetails({ comparisonId }: { comparisonId: string }) {
+export function ComparisonDetails({ comparisonId, selectedFinding }: { comparisonId: string; selectedFinding?: string }) {
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -50,7 +50,8 @@ export function ComparisonDetails({ comparisonId }: { comparisonId: string }) {
     (operation === "All operations" || (item.method.toUpperCase() + " " + item.path).trim() === operation));
   return <>
     <Link href="/changes" className="text-link back-link"><ArrowLeft size={15} /> Change history</Link>
-    <div className="page-heading"><div><h1>Version comparison</h1><p>{comparison.apiName} · {comparison.fromVersion} → {comparison.toVersion} · {formatTimestamp(comparison.createdAt)}</p></div></div>
+    <div className="page-heading"><div><h1>Version comparison</h1><p>{comparison.apiName} · {comparison.fromVersion} → {comparison.toVersion} · {formatTimestamp(comparison.createdAt)}</p></div>
+      <Link className="button primary" href={"/changes/" + comparison.id + "/impact"}>Analyze impact</Link></div>
     <div className="comparison-summary">
       {([{ label: "Breaking", count: counts.breaking, value: "BREAKING" }, { label: "Review required", count: counts.review, value: "REVIEW_REQUIRED" },
         { label: "Non-breaking", count: counts.nonBreaking, value: "NON_BREAKING" }] as const).map((item) =>
@@ -73,7 +74,7 @@ export function ComparisonDetails({ comparisonId }: { comparisonId: string }) {
           <option>All operations</option>{operations.map((value) => <option key={value}>{value}</option>)}
         </select></label>
       </div>
-      {filtered.length ? filtered.map((change) => <ChangeEvidence key={change.id} change={change} />) :
+      {filtered.length ? filtered.map((change) => <ChangeEvidence key={change.id} change={change} selected={change.id === selectedFinding} />) :
         <div className="empty-inline"><strong>{comparison.changes.length ? "No matching changes" : "No contract changes detected"}</strong></div>}
     </section>
     <div className="detail-footer"><Link className="text-link" href={"/apis/" + encodeURIComponent(comparison.apiId)}>View API versions</Link></div>

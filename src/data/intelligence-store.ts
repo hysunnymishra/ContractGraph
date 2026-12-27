@@ -3,16 +3,21 @@ import type { Comparison, SpecVersion } from "@/domain/openapi/types";
 type StoreName = "versions" | "comparisons";
 const databaseName = "contractgraph-intelligence";
 
-function openDatabase(): Promise<IDBDatabase> {
+export function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 1);
+    const request = indexedDB.open(databaseName, 2);
     request.onupgradeneeded = () => {
       for (const name of ["versions", "comparisons"] as const) {
+        if (request.result.objectStoreNames.contains(name)) continue;
         const store = request.result.createObjectStore(name, { keyPath: "id" });
         store.createIndex("apiId", "apiId");
       }
+      if (!request.result.objectStoreNames.contains("dependencyGraph")) request.result.createObjectStore("dependencyGraph");
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
     request.onerror = () => reject(new Error("Browser database could not be opened."));
     request.onblocked = () => reject(new Error("Close other workspace tabs and retry."));
   });
@@ -46,9 +51,10 @@ export const intelligenceStore = {
   clear: async () => {
     const db = await openDatabase();
     return new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(["versions", "comparisons"], "readwrite");
+      const transaction = db.transaction(["versions", "comparisons", "dependencyGraph"], "readwrite");
       transaction.objectStore("versions").clear();
       transaction.objectStore("comparisons").clear();
+      transaction.objectStore("dependencyGraph").clear();
       transaction.oncomplete = () => { db.close(); resolve(); };
       transaction.onerror = transaction.onabort = () => { db.close(); reject(new Error("Browser data could not be cleared.")); };
     });

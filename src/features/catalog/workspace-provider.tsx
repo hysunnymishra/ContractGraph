@@ -7,6 +7,7 @@ import { apiSchema, type ApiInput, type CatalogState } from "@/domain/catalog";
 import { intelligenceStore } from "@/data/intelligence-store";
 import { customerSamples } from "@/data/customer-samples";
 import type { SpecVersion } from "@/domain/openapi/types";
+import { demoOrdersId, demoOrdersSpecs } from "@/data/orders-demo";
 
 type WorkspaceContext = {
   catalog: CatalogState;
@@ -19,6 +20,7 @@ type WorkspaceContext = {
   dismissNotice: () => void;
   clearDemo: () => Promise<void>;
   registerExample: () => Promise<void>;
+  registerOrdersExample: () => Promise<void>;
   updateVersion: (version: SpecVersion) => void;
 };
 const Context = createContext<WorkspaceContext | null>(null);
@@ -100,7 +102,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         kind: "Schema updated", detail: "Imported specification " + version.version, createdAt: version.importedAt }, ...latest.activity],
     });
   }
-  return <Context.Provider value={{ catalog, ready, error, addApi, modal, setModal, clearDemo, registerExample, updateVersion, notice, dismissNotice: () => setNotice(null) }}>{children}</Context.Provider>;
+  async function registerOrdersExample() {
+    if (readSnapshot().catalog.apis.some((api) => api.id === demoOrdersId)) return;
+    const { createSpecVersion } = await import("@/domain/openapi/import");
+    const { compareContracts } = await import("@/domain/openapi/compare");
+    const versions = [];
+    for (const [index, text] of demoOrdersSpecs.entries())
+      versions.push(await createSpecVersion(text, "fictional-orders-v" + (index + 1) + ".json", demoOrdersId, true));
+    await intelligenceStore.saveVersions(versions);
+    await intelligenceStore.saveComparison({
+      id: "demo-orders-comparison", apiId: demoOrdersId, apiName: "Orders API",
+      fromId: versions[0].id, toId: versions[1].id, fromVersion: versions[0].version, toVersion: versions[1].version,
+      createdAt: new Date().toISOString(), changes: compareContracts(versions[0].contract, versions[1].contract),
+      warnings: [...new Set(versions.flatMap((version) => version.contract.warnings || []))],
+    });
+    const latest = readSnapshot().catalog;
+    const now = new Date().toISOString();
+    if (!persist({ ...latest, demonstration: true, apis: [{
+      id: demoOrdersId, name: "Orders API", provider: "Fictional example", baseUrl: "https://example.com/orders",
+      environment: "Development", version: versions[1].version, status: "Unassessed", updatedAt: now,
+    }, ...latest.apis] })) throw new Error("The example API could not be saved.");
+  }
+  return <Context.Provider value={{ catalog, ready, error, addApi, modal, setModal, clearDemo, registerExample, registerOrdersExample, updateVersion, notice, dismissNotice: () => setNotice(null) }}>{children}</Context.Provider>;
 }
 
 export function useWorkspace() {
