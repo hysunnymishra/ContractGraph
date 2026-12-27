@@ -9,13 +9,16 @@ import { AddApiDialog } from "@/features/catalog/add-api-dialog";
 import { Dialog } from "@/components/dialog";
 
 const navigation = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/apis", label: "API Registry", icon: Layers3 },
-  { href: "/changes", label: "Changes", icon: Activity },
-  { href: "/dependencies", label: "Dependencies", icon: GitBranch },
-  { href: "/tests", label: "Regression Tests", icon: FlaskConical },
-  { href: "/settings", label: "Settings", icon: Settings2 },
+  { href: "/demo", label: "Overview", icon: LayoutDashboard },
+  { href: "/demo/apis", label: "API Registry", icon: Layers3 },
+  { href: "/demo/changes", label: "Changes", icon: Activity },
+  { href: "/demo/dependencies", label: "Dependencies", icon: GitBranch },
+  { href: "/demo/tests", label: "Regression Tests", icon: FlaskConical },
+  { href: "/demo/settings", label: "Settings", icon: Settings2 },
 ];
+function activeRoute(pathname: string, href: string) {
+  return pathname === href || (href !== "/demo" && pathname.startsWith(href + "/"));
+}
 const sidebarKey = "contractgraph.sidebar.collapsed";
 function subscribeSidebar(listener: () => void) {
   window.addEventListener("storage", listener);
@@ -49,7 +52,7 @@ function SearchDialog() {
   const router = useRouter();
   const results = [
     ...navigation.map((item) => ({ label: item.label, href: item.href, subtitle: "Page" })),
-    ...catalog.apis.map((api) => ({ label: api.name, href: "/apis?search=" + encodeURIComponent(api.name), subtitle: api.provider })),
+    ...catalog.apis.map((api) => ({ label: api.name, href: "/demo/apis?search=" + encodeURIComponent(api.name), subtitle: api.provider })),
   ].filter((item) => (item.label + " " + item.subtitle).toLowerCase().includes(query.toLowerCase()));
   return <Dialog title="Search workspace" description="Find a page or registered API." onClose={() => setModal(null)}>
     <input autoFocus className="search-input" placeholder="Search pages and APIs…" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -67,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [popover, setPopover] = useState<"workspace" | "notifications" | "profile" | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = useSyncExternalStore(subscribeSidebar, sidebarSnapshot, () => false);
-  const current = navigation.find((item) => pathname === item.href || pathname.startsWith(item.href + "/"))?.label || "Overview";
+  const current = navigation.find((item) => activeRoute(pathname, item.href))?.label || "Overview";
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -82,7 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return <div className={"app-shell" + (collapsed ? " sidebar-collapsed" : "")} data-workspace-ready={ready}>
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <aside className={"sidebar" + (mobileOpen ? " mobile-open" : "")}>
-      <Link href="/dashboard" className="brand" aria-label="ContractGraph home" onClick={() => setMobileOpen(false)}><BrandMark /><span>ContractGraph</span></Link>
+      <Link href="/demo" className="brand" aria-label="ContractGraph home" onClick={() => setMobileOpen(false)}><BrandMark /><span>ContractGraph</span></Link>
       <div className="sidebar-body">
         <div className="section-label">Workspace</div>
         <div className="popover-anchor">
@@ -91,12 +94,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="workspace-text"><strong>Acme Engineering</strong><small>Demo workspace</small></span>
             <ChevronDown size={15} />
           </button>
-          {popover === "workspace" && <div className="popover workspace-popover"><strong>Acme Engineering</strong><p>Local demonstration workspace</p><Link href="/settings" onClick={() => { setPopover(null); setMobileOpen(false); }}>Workspace settings <ChevronRight size={14} /></Link></div>}
+          {popover === "workspace" && <div className="popover workspace-popover"><strong>Acme Engineering</strong><p>Local demonstration workspace</p><Link href="/demo/settings" onClick={() => { setPopover(null); setMobileOpen(false); }}>Workspace settings <ChevronRight size={14} /></Link></div>}
         </div>
         <div className="section-label nav-label">Platform</div>
         <nav aria-label="Main navigation" className="navigation">
-          {navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} title={label} aria-label={label} className={pathname === href || pathname.startsWith(href + "/") ? "nav-link active" : "nav-link"}
-            aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined} onClick={() => { setMobileOpen(false); setPopover(null); }}>
+          {navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} title={label} aria-label={label} className={activeRoute(pathname, href) ? "nav-link active" : "nav-link"}
+            aria-current={activeRoute(pathname, href) ? "page" : undefined} onClick={() => { setMobileOpen(false); setPopover(null); }}>
             <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
             {label === "Changes" && catalog.activity.some((item) => item.kind === "Breaking change") && <span className="nav-indicator" />}
           </Link>)}
@@ -123,12 +126,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               {catalog.activity.some((item) => item.kind === "Breaking change") && <span className="notification-dot" />}</button>
             {popover === "notifications" && <div className="popover"><strong>Notifications</strong>
               <p>{catalog.activity.filter((item) => item.kind === "Breaking change").length} breaking changes in this workspace.</p>
-              <Link href="/changes" onClick={() => setPopover(null)}>View changes <ChevronRight size={14} /></Link></div>}
+              <Link href="/demo/changes" onClick={() => setPopover(null)}>View changes <ChevronRight size={14} /></Link></div>}
           </div>
           <div className="popover-anchor">
             <button className="profile-button" aria-label="User menu" aria-expanded={popover === "profile"} onClick={() => toggle("profile")}><span className="avatar">CG</span><ChevronDown size={14} /></button>
             {popover === "profile" && <div className="popover"><strong>Workspace user</strong><p>Local demonstration session</p>
-              <Link href="/settings" onClick={() => setPopover(null)}><Settings2 size={15} /> Settings</Link></div>}
+              <Link href="/demo/settings" onClick={() => setPopover(null)}><Settings2 size={15} /> Settings</Link></div>}
           </div>
         </div>
       </header>

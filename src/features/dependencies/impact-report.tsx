@@ -13,15 +13,15 @@ import { ImpactExplorer } from "./impact-explorer";
 
 function ImpactItem({ impact, comparison, names }: { impact: Impact; comparison: Comparison; names: Map<string, string> }) {
   return <article className="impact-item">
-    <div className="impact-title"><Link className="api-name-link" href={"/dependencies?node=" + encodeURIComponent(impact.node.id)}>{impact.node.label}</Link>
+    <div className="impact-title"><Link className="api-name-link" href={"/demo/dependencies?node=" + encodeURIComponent(impact.node.id)}>{impact.node.label}</Link>
       <span className="node-type-label">{impact.node.type}</span></div>
     <p>{impact.precision === "FIELD" && impact.status === "CONFIRMED" ? "Confirmed dependency affected" : "Potential downstream impact"} · {impact.finding.severity} severity</p>
     <div className="impact-finding"><CompatibilityBadge value={impact.finding.compatibility} />
-      <Link className="text-link" href={"/changes/" + comparison.id + "?finding=" + encodeURIComponent(impact.finding.id)}>{impact.finding.explanation} <ArrowRight size={14} /></Link></div>
+      <Link className="text-link" href={"/demo/changes/" + comparison.id + "?finding=" + encodeURIComponent(impact.finding.id)}>{impact.finding.explanation} <ArrowRight size={14} /></Link></div>
     <details className="impact-evidence"><summary>Dependency evidence</summary>
       <p>Starting at {names.get(impact.origin) || "the affected API"}</p>
       <ol>{impact.evidence.map((edge) => <li key={edge.id}>
-        <Link className="text-link" href={"/dependencies?edge=" + encodeURIComponent(edge.id)}>{names.get(edge.source)} → {names.get(edge.target)}</Link>
+        <Link className="text-link" href={"/demo/dependencies?edge=" + encodeURIComponent(edge.id)}>{names.get(edge.source)} → {names.get(edge.target)}</Link>
         <span> · {edge.status} · {edge.relationship}</span><p>{edge.evidence || "Explicit user confirmation"}</p>
       </li>)}</ol>
     </details>
@@ -50,12 +50,12 @@ export function ImpactReport({ comparisonId, initialFinding }: { comparisonId: s
   const inferred = impacts.filter((item) => item.status === "INFERRED" || item.precision === "BROAD");
   const covered = new Set(impacts.map((item) => item.finding.id));
   return <>
-    <Link className="text-link back-link" href={"/changes/" + comparison.id}><ArrowLeft size={15} /> Version comparison</Link>
+    <Link className="text-link back-link" href={"/demo/changes/" + comparison.id}><ArrowLeft size={15} /> Version comparison</Link>
     <div className="page-heading"><div><h1>Dependency impact</h1><p>{comparison.apiName} · {comparison.fromVersion} → {comparison.toVersion}</p></div></div>
     <ImpactExplorer graph={graph} comparison={comparison} initialFinding={initialFinding} />
     <section className="panel impact-overview">
       <div className="panel-heading"><div><h2>Comparison summary</h2><p>{counts.breaking} breaking · {counts.review} review required · {counts.nonBreaking} non-breaking</p></div>
-        <Link className="text-link" href={"/dependencies?node=" + encodeURIComponent(apiNodeId(comparison.apiId))}>View API in graph <ArrowRight size={15} /></Link></div>
+        <Link className="text-link" href={"/demo/dependencies?node=" + encodeURIComponent(apiNodeId(comparison.apiId))}>View API in graph <ArrowRight size={15} /></Link></div>
       <div className="impact-stats">
         {[["Affected nodes", unique(impacts)], ["Field-matched dependencies", unique(confirmed)], ["Potential impacts", unique(inferred)],
           ["Services", unique(impacts.filter((item) => item.node.type === "SERVICE"))],
@@ -73,7 +73,7 @@ export function ImpactReport({ comparisonId, initialFinding }: { comparisonId: s
       <div className="panel-heading"><div><h2>Findings without known downstream dependencies</h2><p>Requires verification if the map is incomplete.</p></div></div>
       {comparison.changes.filter((finding) => !covered.has(finding.id)).map((finding) =>
         <div className="impact-item" key={finding.id}><CompatibilityBadge value={finding.compatibility} />
-          <Link className="text-link" href={"/changes/" + comparison.id + "?finding=" + encodeURIComponent(finding.id)}>{finding.explanation} <ArrowRight size={14} /></Link></div>)}
+          <Link className="text-link" href={"/demo/changes/" + comparison.id + "?finding=" + encodeURIComponent(finding.id)}>{finding.explanation} <ArrowRight size={14} /></Link></div>)}
     </section>}
   </>;
 }

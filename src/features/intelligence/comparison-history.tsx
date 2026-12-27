@@ -26,11 +26,11 @@ export function ComparisonHistory() {
         <tbody>{items.map((item) => {
           const counts = countChanges(item.changes);
           const result = counts.breaking ? "BREAKING" : counts.review ? "REVIEW_REQUIRED" : "NON_BREAKING";
-          return <tr key={item.id}><td><Link className="api-name-link" href={"/changes/" + item.id}>{item.apiName}</Link></td>
+          return <tr key={item.id}><td><Link className="api-name-link" href={"/demo/changes/" + item.id}>{item.apiName}</Link></td>
             <td>{item.fromVersion} → {item.toVersion}</td><td>{formatTimestamp(item.createdAt)}</td>
             <td>{counts.breaking} breaking · {counts.review} review · {counts.nonBreaking} non-breaking</td>
             <td><CompatibilityBadge value={result} /></td></tr>;
         })}</tbody></table></div> :
-        <div className="empty-inline"><strong>No comparisons yet</strong><p>Open an API in the registry to compare two imported versions.</p><Link className="text-link" href="/apis">Open API registry</Link></div>}
+        <div className="empty-inline"><strong>No comparisons yet</strong><p>Open an API in the registry to compare two imported versions.</p><Link className="text-link" href="/demo/apis">Open API registry</Link></div>}
   </section>;
 }

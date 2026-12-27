@@ -9,7 +9,7 @@ test("generate, inspect, export and reopen a fictional regression plan", async (
     await mkdir("docs/screenshots/phase-5", { recursive: true });
     await page.screenshot({ path: "docs/screenshots/phase-5/" + name + ".png" });
   }
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await page.getByText("Examples", { exact: true }).click();
   await page.getByRole("button", { name: "Load payment example" }).click();
   await expect(page.locator(".flow-node").filter({ hasText: "Payment Service" })).toBeVisible();
@@ -59,7 +59,7 @@ test("generate, inspect, export and reopen a fictional regression plan", async (
 
 test("generate from impact explorer and confirm deletion", async ({ page }) => {
   test.setTimeout(60_000);
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await page.getByText("Examples", { exact: true }).click();
   await page.getByRole("button", { name: "Load payment example" }).click();
   await expect(page.locator(".flow-node").filter({ hasText: "Payment Service" })).toBeVisible();
@@ -81,7 +81,7 @@ test("generate from impact explorer and confirm deletion", async ({ page }) => {
 });
 
 test("version 3 migration preserves existing stores", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/demo/settings");
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
       const deletion = indexedDB.deleteDatabase("contractgraph-intelligence");
@@ -100,7 +100,7 @@ test("version 3 migration preserves existing stores", async ({ page }) => {
       req.onsuccess = () => { req.result.close(); resolve(); }; req.onerror = () => reject(req.error);
     });
   });
-  await page.goto("/tests");
+  await page.goto("/demo/tests");
   const data = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open("contractgraph-intelligence", 4);

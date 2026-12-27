@@ -152,10 +152,10 @@ export function RegressionWorkspace({ comparisonId, findingId, dependencyId }: {
         </div>
       </section> : <section className="panel plan-picker"><h2>Start with a comparison</h2><p className="muted">Open a saved comparison or generate a plan using an existing comparison.</p>
         {comparisons.map((c) => <button key={c.id} className="button secondary" onClick={() => { setSource(c.id); setBuilding(true); }}>{c.apiName} · {c.fromVersion} → {c.toVersion}</button>)}
-        {!comparisons.length && <Link className="text-link" href="/apis">Open API registry</Link>}</section>}
+        {!comparisons.length && <Link className="text-link" href="/demo/apis">Open API registry</Link>}</section>}
     </div>
     {building && (sourceComparison ? <PlanBuilder key={sourceComparison.id} comparison={sourceComparison} versions={versions} initial={source === comparisonId ? findingId : undefined}
-      close={() => setBuilding(false)} saved={(p) => { window.history.replaceState(null, "", "/tests"); setPlans((old) => [p, ...old]); setSelected(p.id); setScenario(""); setService("ALL"); setSeverity("ALL"); }} /> :
+      close={() => setBuilding(false)} saved={(p) => { window.history.replaceState(null, "", "/demo/tests"); setPlans((old) => [p, ...old]); setSelected(p.id); setScenario(""); setService("ALL"); setSeverity("ALL"); }} /> :
       <Dialog title="Choose comparison" description="Select a saved comparison to generate a plan." onClose={() => setBuilding(false)}>
         <label className="field">Comparison<select value={source} onChange={(e) => setSource(e.target.value)}><option value="">Choose</option>{comparisons.map((c) => <option key={c.id} value={c.id}>{c.apiName} · {c.fromVersion} → {c.toVersion}</option>)}</select></label>
       </Dialog>)}

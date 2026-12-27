@@ -22,8 +22,8 @@ function ChangeEvidence({ change, selected, comparisonId }: { change: Change; se
       <p className="pointer">Location <code>{change.location}</code></p>
       <div className="evidence-values">{[{ label: "Original", value: change.oldValue }, { label: "Updated", value: change.newValue }].map((item) =>
         <div key={item.label}><strong>{item.label}</strong><pre>{JSON.stringify(item.value, null, 2)}</pre></div>)}</div>
-      <Link className="text-link" href={"/tests?comparison=" + encodeURIComponent(comparisonId) + "&finding=" + encodeURIComponent(change.id)}>Generate regression tests</Link>
-      <Link className="text-link" href={"/changes/" + encodeURIComponent(comparisonId) + "/impact?finding=" + encodeURIComponent(change.id)}>Explore this finding’s impact</Link>
+      <Link className="text-link" href={"/demo/tests?comparison=" + encodeURIComponent(comparisonId) + "&finding=" + encodeURIComponent(change.id)}>Generate regression tests</Link>
+      <Link className="text-link" href={"/demo/changes/" + encodeURIComponent(comparisonId) + "/impact?finding=" + encodeURIComponent(change.id)}>Explore this finding’s impact</Link>
     </div>
   </details>;
 }
@@ -51,9 +51,9 @@ export function ComparisonDetails({ comparisonId, selectedFinding }: { compariso
     (severity === "All severities" || item.severity === severity) &&
     (operation === "All operations" || (item.method.toUpperCase() + " " + item.path).trim() === operation));
   return <>
-    <Link href="/changes" className="text-link back-link"><ArrowLeft size={15} /> Change history</Link>
+    <Link href="/demo/changes" className="text-link back-link"><ArrowLeft size={15} /> Change history</Link>
     <div className="page-heading"><div><h1>Version comparison</h1><p>{comparison.apiName} · {comparison.fromVersion} → {comparison.toVersion} · {formatTimestamp(comparison.createdAt)}</p></div>
-      <div className="action-group"><Link className="button secondary" href={"/tests?comparison=" + encodeURIComponent(comparison.id)}>Generate regression tests</Link><Link className="button primary" href={"/changes/" + comparison.id + "/impact"}>Analyze impact</Link></div></div>
+      <div className="action-group"><Link className="button secondary" href={"/demo/tests?comparison=" + encodeURIComponent(comparison.id)}>Generate regression tests</Link><Link className="button primary" href={"/demo/changes/" + comparison.id + "/impact"}>Analyze impact</Link></div></div>
     <div className="comparison-summary">
       {([{ label: "Breaking", count: counts.breaking, value: "BREAKING" }, { label: "Review required", count: counts.review, value: "REVIEW_REQUIRED" },
         { label: "Non-breaking", count: counts.nonBreaking, value: "NON_BREAKING" }] as const).map((item) =>
@@ -79,6 +79,6 @@ export function ComparisonDetails({ comparisonId, selectedFinding }: { compariso
       {filtered.length ? filtered.map((change) => <ChangeEvidence key={change.id} change={change} comparisonId={comparisonId} selected={change.id === selectedFinding} />) :
         <div className="empty-inline"><strong>{comparison.changes.length ? "No matching changes" : "No contract changes detected"}</strong></div>}
     </section>
-    <div className="detail-footer"><Link className="text-link" href={"/apis/" + encodeURIComponent(comparison.apiId)}>View API versions</Link></div>
+    <div className="detail-footer"><Link className="text-link" href={"/demo/apis/" + encodeURIComponent(comparison.apiId)}>View API versions</Link></div>
   </>;
 }

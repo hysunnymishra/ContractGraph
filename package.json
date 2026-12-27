@@ -24,7 +24,9 @@
     "test:auth:local": "node scripts/test-local-auth.mjs",
     "test:concurrency:local": "node scripts/test-local-concurrency.mjs",
     "generate:db:types": "node scripts/check-local-supabase.mjs types",
-    "inventory:db:local": "node scripts/inventory-local-database.mjs"
+    "inventory:db:local": "node scripts/inventory-local-database.mjs",
+    "preview:auth:local": "node scripts/preview-auth-local.mjs",
+    "test:auth:browser": "node scripts/test-auth-browser.mjs"
   },
   "dependencies": {
     "@apidevtools/openapi-schemas": "^2.1.0",

@@ -1,6 +1,41 @@
 {
   "project_id": "contractgraph-local",
-  "api": { "enabled": true, "auto_expose_new_tables": false },
-  "db": { "major_version": 17, "seed": { "enabled": false } },
-  "experimental": { "stack": { "enabled": true } }
+  "api": {
+    "enabled": true,
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "major_version": 17,
+    "seed": {
+      "enabled": false
+    }
+  },
+  "experimental": {
+    "stack": {
+      "enabled": true
+    }
+  },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": [
+      "http://localhost:3000/auth/callback",
+      "http://localhost:3000/auth/confirm",
+      "http://localhost:3000/reset-password"
+    ],
+    "email": {
+      "enable_signup": true,
+      "enable_confirmations": true,
+      "template": {
+        "confirmation": {
+          "subject": "Confirm your ContractGraph account",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "recovery": {
+          "subject": "Reset your ContractGraph password",
+          "content_path": "./supabase/templates/recovery.html"
+        }
+      }
+    }
+  }
 }

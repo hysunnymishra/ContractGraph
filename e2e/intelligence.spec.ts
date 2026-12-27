@@ -3,7 +3,7 @@ import { customerSamples } from "../src/data/customer-samples";
 
 test("import two specifications and inspect comparison evidence", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto("/apis");
+  await page.goto("/demo/apis");
   await page.getByRole("button", { name: "Add API", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add an API" });
   await dialog.getByLabel("API name").fill("Customer integration");
@@ -54,7 +54,7 @@ test("import two specifications and inspect comparison evidence", async ({ page 
 });
 
 test("load the labelled example and compare its versions", async ({ page }) => {
-  await page.goto("/apis");
+  await page.goto("/demo/apis");
   await page.getByRole("button", { name: "Load example API" }).click();
   await page.getByRole("link", { name: "Example Customer API" }).click();
   await expect(page.getByText("Demo API")).toBeVisible();

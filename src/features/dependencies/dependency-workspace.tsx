@@ -358,7 +358,7 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
                 void run({ type: "removeNode", id: selectedNode.id }).then(() => setSelection(null)).catch(() => setError("Component could not be removed."));
             }}>Remove component</button>}
             {selectedNode.demonstration && <span className="demo-badge">Fictional example</span>}
-            {selectedNode.apiId && <Link className="text-link" href={"/apis/" + encodeURIComponent(selectedNode.apiId)}>View API versions</Link>}
+            {selectedNode.apiId && <Link className="text-link" href={"/demo/apis/" + encodeURIComponent(selectedNode.apiId)}>View API versions</Link>}
             <strong>Relationships</strong>
             {graph.edges.filter((edge) => edge.source === selectedNode.id || edge.target === selectedNode.id).map((edge) =>
               <button className="inspector-link" key={edge.id} onClick={() => setSelection({ kind: "edge", id: edge.id })}>
@@ -372,7 +372,7 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
             {selectedEdge.confidence && <p>Confidence: {selectedEdge.confidence}</p>}
             {selectedEdge.demonstration && <span className="demo-badge">Fictional example</span>}
             <button className="button secondary" onClick={() => setDialog("edit")}>Edit dependency</button>
-            <Link className="text-link" href={"/tests?dependency=" + encodeURIComponent(selectedEdge.id)}>Plan regression tests</Link>
+            <Link className="text-link" href={"/demo/tests?dependency=" + encodeURIComponent(selectedEdge.id)}>Plan regression tests</Link>
           </> : <p>Select a component or relationship to inspect its details.</p>}
         </aside>}
       </div>

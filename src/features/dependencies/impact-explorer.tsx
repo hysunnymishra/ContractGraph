@@ -35,12 +35,12 @@ function ImpactEntry({ impact, graph }: { impact: Impact; graph: DependencyGraph
     <p>Owner · {impact.node.owner || "Unassigned"} · Criticality · {impact.node.criticality || "UNSPECIFIED"}</p>
     <details className="impact-evidence"><summary>Dependency evidence</summary>
       <ol>{impact.evidence.map((edge) => <li key={edge.id}>
-        <Link className="text-link" href={"/dependencies?edge=" + encodeURIComponent(edge.id)}>{names.get(edge.source)} → {names.get(edge.target)}</Link>
-        <Link className="text-link" href={"/tests?dependency=" + encodeURIComponent(edge.id)}> Plan tests</Link><span> · {edge.status} · {edge.relationship}</span><p>{edge.evidence || "Explicit user confirmation"}</p>
+        <Link className="text-link" href={"/demo/dependencies?edge=" + encodeURIComponent(edge.id)}>{names.get(edge.source)} → {names.get(edge.target)}</Link>
+        <Link className="text-link" href={"/demo/tests?dependency=" + encodeURIComponent(edge.id)}> Plan tests</Link><span> · {edge.status} · {edge.relationship}</span><p>{edge.evidence || "Explicit user confirmation"}</p>
       </li>)}</ol>
       {impact.alternatives.length > 0 && <p>Alternative route · {impact.alternatives[0].map((edge) => names.get(edge.target)).join(" → ")}</p>}
     </details>
-    <Link className="text-link" href={"/dependencies?highlight=" + encodeURIComponent(highlight) + "&node=" + encodeURIComponent(impact.node.id)}>Highlight graph path</Link>
+    <Link className="text-link" href={"/demo/dependencies?highlight=" + encodeURIComponent(highlight) + "&node=" + encodeURIComponent(impact.node.id)}>Highlight graph path</Link>
   </article>;
 }
 
@@ -73,8 +73,8 @@ export function ImpactExplorer({ graph, comparison, simulated = false, initialFi
         <div className="explorer-values"><div><strong>Previous</strong><pre>{JSON.stringify(finding.oldValue, null, 2)}</pre></div>
           <div><strong>New</strong><pre>{JSON.stringify(finding.newValue, null, 2)}</pre></div></div>
         <h3>Why it matters</h3><p>{finding.explanation}</p>
-        {!simulated && <Link className="text-link" href={"/changes/" + comparison.id + "?finding=" + encodeURIComponent(finding.id)}>Open original finding</Link>}
-        {!simulated && <Link className="text-link" href={"/tests?comparison=" + encodeURIComponent(comparison.id) + "&finding=" + encodeURIComponent(finding.id)}>Generate regression tests</Link>}
+        {!simulated && <Link className="text-link" href={"/demo/changes/" + comparison.id + "?finding=" + encodeURIComponent(finding.id)}>Open original finding</Link>}
+        {!simulated && <Link className="text-link" href={"/demo/tests?comparison=" + encodeURIComponent(comparison.id) + "&finding=" + encodeURIComponent(finding.id)}>Generate regression tests</Link>}
         <strong>Suggested validation</strong><ul>{recommendations(finding).map((action) => <li key={action}>{action}</li>)}</ul>
       </div>}
       <div className="explorer-filters">

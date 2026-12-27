@@ -26,7 +26,7 @@ async function storedRecords(page: Page) {
 
 test("explore fictional payment impact and preview without saving", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await page.getByText("Examples", { exact: true }).click();
   await page.getByRole("button", { name: "Load payment example" }).click();
   await expect(page.locator(".flow-node").filter({ hasText: "Payment Service" })).toBeVisible({ timeout: 30_000 });
@@ -89,7 +89,7 @@ test("explore fictional payment impact and preview without saving", async ({ pag
   await page.getByRole("button", { name: "Close preview" }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await page.locator(".flow-node").filter({ hasText: "Payment Service" }).click();
   await expect(page.getByRole("complementary", { name: "Graph details" })).toBeVisible();
   await capture(page, "mobile-graph");
@@ -99,7 +99,7 @@ test("explore fictional payment impact and preview without saving", async ({ pag
 });
 
 test("migrates version 2 IndexedDB records without losing data", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/demo/settings");
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.open("contractgraph-intelligence", 2);
@@ -112,7 +112,7 @@ test("migrates version 2 IndexedDB records without losing data", async ({ page }
       request.onerror = () => reject(request.error);
     });
   });
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await expect(page.locator(".flow-node").filter({ hasText: "Legacy" })).toBeVisible();
   const migrated = await page.evaluate(async () => await new Promise<{ version: number; criticality: string }>((resolve, reject) => {
     const request = indexedDB.open("contractgraph-intelligence");

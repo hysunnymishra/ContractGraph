@@ -83,14 +83,14 @@ export function ApiDetails({ apiId }: { apiId: string }) {
         ])].sort(),
       };
       await intelligenceStore.saveComparison(comparison);
-      router.push("/changes/" + comparison.id);
+      router.push("/demo/changes/" + comparison.id);
     } catch { setError("Comparison could not be saved. Your imported versions are unchanged."); }
     finally { setProgress(""); }
   }
   if (!ready || loading) return <p role="status">Loading API details…</p>;
-  if (!api) return <div className="empty-inline"><strong>API not found</strong><Link href="/apis" className="text-link">Back to registry</Link></div>;
+  if (!api) return <div className="empty-inline"><strong>API not found</strong><Link href="/demo/apis" className="text-link">Back to registry</Link></div>;
   return <>
-    <Link href="/apis" className="text-link back-link"><ArrowLeft size={15} /> API registry</Link>
+    <Link href="/demo/apis" className="text-link back-link"><ArrowLeft size={15} /> API registry</Link>
     <div className="page-heading"><div><div className="heading-line"><h1>{api.name}</h1>{apiId === "customer-example" && <span className="demo-badge">Demo API</span>}</div>
       <p>{api.provider} · {api.environment}</p></div>
       <label className={"button primary file-button" + (progress ? " disabled" : "")}><FileUp size={17} /> Import specification

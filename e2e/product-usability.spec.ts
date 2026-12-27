@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("sidebar preference survives navigation and reload", async ({ page }) => {
-  await page.goto("/dashboard");
+  await page.goto("/demo");
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(page.locator(".app-shell")).toHaveClass(/sidebar-collapsed/);
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Dependencies" }).click();
@@ -12,7 +12,7 @@ test("sidebar preference survives navigation and reload", async ({ page }) => {
 });
 
 test("graph viewport, inspector, fullscreen and keyboard controls", async ({ page }) => {
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await page.getByText("Examples", { exact: true }).click();
   await page.getByRole("button", { name: "Load payment example" }).click();
   const canvas = page.locator(".graph-canvas");
@@ -41,7 +41,7 @@ for (const viewport of [
 ]) {
   test("workspace fits " + viewport.width + " × " + viewport.height, async ({ page }) => {
     await page.setViewportSize(viewport);
-    for (const route of ["/dashboard", "/apis", "/changes", "/dependencies", "/settings"]) {
+    for (const route of ["/demo", "/demo/apis", "/demo/changes", "/demo/dependencies", "/demo/settings"]) {
       await page.goto(route);
       await expect(page.locator("[data-workspace-ready=true]")).toBeVisible();
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -57,7 +57,7 @@ for (const viewport of [
 }
 
 test("impact path opens a highlighted graph", async ({ page }) => {
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await page.getByText("Examples", { exact: true }).click();
   await page.getByRole("button", { name: "Load payment example" }).click();
   await expect(page.locator(".flow-node").filter({ hasText: "Payment Service" })).toBeVisible();
@@ -77,7 +77,7 @@ test("impact path opens a highlighted graph", async ({ page }) => {
 
 test("workspace reflows at an effective 200% desktop width", async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 450 });
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Fit view", exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Fullscreen", exact: true })).toBeVisible();

@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 test("navigate the workspace and add a local API", async ({ page }) => {
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/demo");
+  await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByRole("heading", { name: "Workspace overview" })).toBeVisible();
   await page.getByRole("link", { name: "API Registry", exact: true }).click();
   await page.getByRole("button", { name: "Add API" }).click();

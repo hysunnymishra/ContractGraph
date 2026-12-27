@@ -16,6 +16,19 @@ export function validateSupabaseConfig(url: string | undefined, key: string | un
 
 // Direct references allow Next.js to inline public values in browser bundles.
 export function supabaseConfig() {
+  // Explicitly isolated local integration runs may use the CLI's loopback API.
+  if (process.env.CG_LOCAL_AUTH_TEST === "1" &&
+      (process.env.NODE_ENV !== "production" || (process.env.CG_LOCAL_AUTH_PRODUCTION === "1" && process.env.CG_LOCAL_AUTH_BUILD === "1"))) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    try {
+      const parsed = new URL(url || "");
+      if (parsed.protocol === "http:" && ["127.0.0.1","localhost"].includes(parsed.hostname) &&
+          !parsed.username && !parsed.password && parsed.pathname === "/" && !parsed.search && !parsed.hash && /^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(key || ""))
+        return { status: "ready" as const, config: { url: parsed.origin, publishableKey: key! } };
+    } catch { /* Fail closed in the isolated test mode. */ }
+    return { status: "invalid" as const, message: "Invalid local test configuration." };
+  }
   return validateSupabaseConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 }
 export function requireSupabaseConfig(): SupabaseConfig {

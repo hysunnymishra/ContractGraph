@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("register a component and dependency and reload the graph", async ({ page }) => {
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await page.getByRole("button", { name: "Add component" }).click();
   const component = page.getByRole("dialog", { name: "Add component" });
   await component.getByLabel("Name", { exact: true }).fill("Invoice Service");
@@ -22,7 +22,7 @@ test("register a component and dependency and reload the graph", async ({ page }
 
 test("analyze the fictional comparison and inspect evidence", async ({ page }) => {
   test.setTimeout(60_000);
-  await page.goto("/dependencies");
+  await page.goto("/demo/dependencies");
   await page.getByText("Examples", { exact: true }).click();
   await page.getByRole("button", { name: "Load fictional example" }).click();
   await expect(page.locator(".flow-node").filter({ hasText: "Billing Service" })).toBeVisible({ timeout: 15_000 });
