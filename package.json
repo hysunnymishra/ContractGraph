@@ -15,7 +15,16 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check:supabase": "node --env-file-if-exists=.env.local scripts/check-supabase.mjs"
+    "check:supabase": "node --env-file-if-exists=.env.local scripts/check-supabase.mjs",
+    "check:database": "node scripts/check-database.mjs",
+    "start:db:local": "node scripts/start-local-supabase.mjs",
+    "stop:db:local": "node scripts/stop-local-supabase.mjs",
+    "test:db:local": "node scripts/check-local-supabase.mjs pgtap && node scripts/test-local-auth.mjs && node scripts/test-local-concurrency.mjs",
+    "test:db:pgtap": "node scripts/check-local-supabase.mjs pgtap",
+    "test:auth:local": "node scripts/test-local-auth.mjs",
+    "test:concurrency:local": "node scripts/test-local-concurrency.mjs",
+    "generate:db:types": "node scripts/check-local-supabase.mjs types",
+    "inventory:db:local": "node scripts/inventory-local-database.mjs"
   },
   "dependencies": {
     "@apidevtools/openapi-schemas": "^2.1.0",
@@ -34,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.5",
@@ -41,7 +51,9 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "pg": "^8.23.1",
     "postcss": "^8.5.35",
+    "supabase": "^3.8.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"

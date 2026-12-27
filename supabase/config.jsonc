@@ -1,0 +1,6 @@
+{
+  "project_id": "contractgraph-local",
+  "api": { "enabled": true, "auto_expose_new_tables": false },
+  "db": { "major_version": 17, "seed": { "enabled": false } },
+  "experimental": { "stack": { "enabled": true } }
+}

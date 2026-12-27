@@ -1,3 +1,4 @@
+import type { Database } from "@/types/database.types";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "@/lib/supabase/env";
@@ -9,7 +10,7 @@ export async function proxy(request: NextRequest) {
   if (config.status !== "ready" || !request.cookies.getAll().some(({ name }) => /^sb-.+-auth-token(?:\.\d+)?$/.test(name)))
     return response;
 
-  const client = createServerClient(config.config.url, config.config.publishableKey, {
+  const client = createServerClient<Database>(config.config.url, config.config.publishableKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(values, headers) {

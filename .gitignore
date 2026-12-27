@@ -33,3 +33,7 @@ blob-report/
 *.temp
 *.swp
 *~
+# Supabase local metadata and credentials
+supabase/.temp/
+supabase/.branches/
+supabase/.env*
