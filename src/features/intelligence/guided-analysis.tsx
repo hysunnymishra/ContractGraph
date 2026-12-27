@@ -7,13 +7,17 @@ import { useWorkspace } from "@/features/catalog/workspace-provider";
 import { graphCommand } from "@/data/dependency-store";
 import { paymentGraph } from "@/data/payments-demo";
 import type { Comparison, SpecVersion } from "@/domain/openapi/types";
+import { FileCode2, ArrowLeftRight, Upload } from "lucide-react";
+import { useSpecPreview } from "./use-spec-preview";
 
-const maxBytes = 5_000_000;
+const countLabel = (count: number, noun: string) => count + " " + noun + (count === 1 ? "" : "s");
 export function GuidedAnalysis({ autoSample = false }: { autoSample?: boolean }) {
   const router = useRouter();
   const { saveAnalysis, registerPaymentsExample, ready, error: storageError } = useWorkspace();
   const [original, setOriginal] = useState<File>();
   const [updated, setUpdated] = useState<File>();
+  const originalPreview = useSpecPreview(original);
+  const updatedPreview = useSpecPreview(updated);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -29,24 +33,20 @@ export function GuidedAnalysis({ autoSample = false }: { autoSample?: boolean })
   }
   function choose(file: File | undefined, setter: (file: File | undefined) => void) {
     setError("");
-    if (file && (!/\.(json|ya?ml)$/i.test(file.name) || file.size > maxBytes)) {
-      setError("Choose a JSON or YAML file up to 5 MB."); return;
-    }
     setter(file);
   }
   async function analyze() {
-    if (!original || !updated || inFlight.current || !ready) return;
+    if (!originalPreview?.version || !updatedPreview?.version || inFlight.current || !ready) return;
     inFlight.current = true;
     const token = ++operation.current;
     setBusy(true); setError("");
     try {
-      const [a, b] = await Promise.all([original.text(), updated.text()]);
       if (operation.current !== token) return;
       let instance: Worker;
       try { instance = new Worker(new URL("../../domain/openapi/analysis-worker.ts", import.meta.url)); }
       catch { setError("The analysis worker could not start. Reload and retry."); inFlight.current = false; setBusy(false); return; }
       worker.current = instance;
-      const payload = { apiId: crypto.randomUUID(), original: { text: a, name: original.name }, updated: { text: b, name: updated.name } };
+      const payload = { kind: "compare", apiId: crypto.randomUUID(), original: originalPreview.version, updated: updatedPreview.version };
       watchdog.current = window.setTimeout(() => {
         instance.terminate(); worker.current = null; inFlight.current = false; setBusy(false);
         setError("Analysis timed out. Your files are unchanged. Please retry.");
@@ -86,17 +86,41 @@ export function GuidedAnalysis({ autoSample = false }: { autoSample?: boolean })
   return <>
     <div className="page-heading"><div><span className="eyebrow">Local workspace</span><h1>Analyze API changes</h1>
       <p>Compare two OpenAPI 3.0 or 3.1 specifications. Files stay in this browser.</p></div></div>
-    <section className="panel guided-panel">
+    <div className="analysis-steps" aria-label="Analysis workflow">Upload <span>→</span> Compare <span>→</span> Explore impact <span>→</span> Generate tests</div>
+    <section className="panel guided-panel" onDragOver={event => { event.preventDefault(); }} onDrop={event => { event.preventDefault(); }}>
       <h2>Choose specifications</h2><p>Upload JSON or YAML files up to 5 MB each.</p>
-      <div className="upload-grid">{([{ label: "Original specification", file: original, setter: setOriginal },
-        { label: "Updated specification", file: updated, setter: setUpdated }]).map(({ label, file, setter }) =>
-        <label className="upload-card" key={label}><strong>{label}</strong><span>{file?.name || "Choose a JSON or YAML file"}</span>
-          <input type="file" accept=".json,.yaml,.yml" disabled={busy} onChange={event => choose(event.target.files?.[0], setter)} /></label>)}</div>
+      <div className="upload-grid">{([{ label: "Original specification", hint: "Current or previous API version", file: original, setter: setOriginal },
+        { label: "Updated specification", hint: "New or proposed API version", file: updated, setter: setUpdated }]).map(({ label, hint, file, setter }) =>
+        <div className="upload-card" key={label} onDragOver={event => event.preventDefault()} onDrop={event => {
+          event.preventDefault(); if (!busy) choose(event.dataTransfer.files[0], setter);
+        }}><strong>{label}</strong><span>{hint}</span>
+          {file && <div className="selected-file"><FileCode2 size={18}/><span>{file.name}<small>{(file.size / 1024).toFixed(1)} KB · Selected</small></span></div>}
+          {file && (() => {
+            const preview = label === "Original specification" ? originalPreview : updatedPreview;
+            const version = preview?.version;
+            return <div className="spec-metadata" role="status">
+              {preview?.error ? <span className="metadata-error" role="alert">Invalid specification. {preview.error} Replace this file to continue.</span> : version ? <>
+                <strong>{version.title} · {version.version}</strong>
+                <span>OpenAPI {version.openapi} · {countLabel(version.contract.facts.filter(f => f.kind === "endpoint").length, "endpoint")} · {countLabel(version.contract.facts.filter(f => f.kind === "operation").length, "operation")}</span>
+                <span>Valid</span></> : <span>{preview?.state || "Reading"} specification…</span>}
+            </div>;
+          })()}
+          <label className="file-browse"><Upload size={16}/>{file ? "Replace file" : "Browse or drop a file"}
+            <input aria-label={label} type="file" accept=".json,.yaml,.yml" disabled={busy} onChange={event => {
+              if (event.target.files?.[0]) choose(event.target.files[0], setter);
+              event.target.value = "";
+            }} /></label>
+          {file && <button className="text-link" disabled={busy} onClick={() => choose(undefined, setter)}>Remove file</button>}
+        </div>)}</div>
+      <button className="button secondary" disabled={busy || (!original && !updated)} onClick={() => {
+        setOriginal(updated); setUpdated(original); setError("");
+      }}><ArrowLeftRight size={15}/> Swap specifications</button>
       {(error || storageError) && <p className="error-banner" role="alert">{error || storageError}</p>}
-      <div className="action-group"><button className="button primary" disabled={!ready || busy || !original || !updated} onClick={() => void analyze()}>
+      <div className="action-group"><button className="button primary" disabled={!ready || busy || !originalPreview?.version || !updatedPreview?.version} onClick={() => void analyze()}>
         {busy ? "Analyzing…" : "Compare specifications"}</button>
       {busy && !saving && <button className="button secondary" onClick={cancel}>Cancel analysis</button>}
         <button className="button secondary" disabled={!ready || busy} onClick={() => void sample()}>Try with sample APIs</button></div>
+      {(!originalPreview?.version || !updatedPreview?.version) && <p className="form-note">Select two valid specifications to compare them.</p>}
     </section>
     <p className="form-note">Analysis and normalized contracts are saved in browser storage. Clearing browser data removes them. <Link href="/demo/settings">Manage local data</Link></p>
     <Link className="text-link" href="/demo/changes">Open saved comparisons</Link>

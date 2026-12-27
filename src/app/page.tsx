@@ -14,8 +14,9 @@ export default function Home() {
       <section className="landing-hero">
         <div className="hero-copy"><span className="eyebrow">API dependency intelligence</span>
           <h1>Know what breaks before you ship.</h1>
-          <p>Detect breaking API changes, trace downstream dependencies, and generate regression tests before they reach production.</p>
+          <p>Compare OpenAPI specifications, detect breaking changes, trace affected dependencies, and generate executable regression tests.</p>
           <div className="hero-actions"><Link href="/demo/analyze" className="button primary">Analyze API changes <ArrowRight size={17}/></Link><Link href="/demo/analyze?sample=payments" className="button secondary">Try with sample APIs</Link></div>
+          <p className="hero-assurance">No signup required · Browser-local processing · OpenAPI 3.0 and 3.1</p>
         </div>
         <GraphPreview preview={paymentPreview()} />
       </section>

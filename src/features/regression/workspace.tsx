@@ -43,6 +43,13 @@ export function PlanBuilder({ comparison, versions, close, saved, initial }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const expectations = useMemo(() => expectationsFor(graph, comparison), [graph, comparison]);
+  const preview = useMemo(() => {
+    const original = versions.find(v => v.id === comparison.fromId);
+    const proposed = versions.find(v => v.id === comparison.toId);
+    if (!original || !proposed) return undefined;
+    return generatePlan({ comparison, original, proposed, graph, selected: [...selected],
+      consumers: expectations.filter(e => consumers.has(e.id)), id: "preview", createdAt: comparison.createdAt }).plan;
+  }, [versions, comparison, graph, selected, expectations, consumers]);
   async function generate() {
     const original = versions.find((v) => v.id === comparison.fromId);
     const proposed = versions.find((v) => v.id === comparison.toId);
@@ -66,6 +73,7 @@ export function PlanBuilder({ comparison, versions, close, saved, initial }: {
       {expectations.length ? expectations.map((e) => <label key={e.id}><input type="checkbox" checked={consumers.has(e.id)} onChange={() => setConsumers(toggle(consumers, e.id))} />
         <span>{graph.nodes.find((n) => n.id === e.serviceId)?.label || "Consumer"} · {graph.edges.find((edge) => edge.id === e.dependencyId)?.location?.pointer}</span></label>) :
         <p className="muted">No confirmed field dependencies available.</p>}</fieldset>
+    {preview && <p role="status">{preview.coverage.generated} findings eligible for generated checks · {preview.coverage.manual} require manual review. The ZIP contains TypeScript tests, fixtures and run instructions.</p>}
     {(error || graphError) && <p role="alert" className="error-banner">{error || graphError}</p>}
     <div className="dialog-actions"><button className="button secondary" onClick={close}>Cancel</button>
       <button className="button primary" disabled={!selected.size || busy || loading || Boolean(graphError)} onClick={() => void generate()}>Generate plan</button></div>

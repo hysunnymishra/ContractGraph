@@ -16,9 +16,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.getByRole("button", { name: "Compare specifications" }).click();
     await expect(page.getByRole("heading", { name: "Version comparison" })).toBeVisible({ timeout: 60_000 });
     if (process.env.CG_CAPTURE_CORE === "1") await page.screenshot({ path: `docs/screenshots/core-reliability/summary-${viewport.width}.png`, fullPage: true, style: "nextjs-portal { display: none }" });
-    await page.getByRole("button", { name: "Breaking changes", exact: true }).click();
+    await page.getByRole("button", { name: viewport.width < 650 ? "Changes" : "Breaking changes", exact: true }).click();
     await expect(page.getByText("An existing response property was removed.")).toBeVisible();
-    await page.getByRole("button", { name: "Affected dependencies" }).click();
+    await page.getByRole("button", { name: viewport.width < 650 ? "Impact" : "Affected dependencies", exact: true }).click();
     await page.getByRole("button", { name: "Add component" }).click();
     const node = page.getByRole("dialog", { name: "Add component" });
     await node.getByLabel("Name", { exact: true }).fill("Receipt Service");
@@ -31,7 +31,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await edge.getByLabel("Evidence description").fill("Receipt handler consumes payment responses.");
     await edge.getByRole("button", { name: "Save dependency" }).click();
     await expect(page.getByRole("button", { name: /Receipt Service/ })).toBeVisible();
-    await page.getByRole("button", { name: "Regression tests", exact: true }).click();
+    await page.getByRole("button", { name: viewport.width < 650 ? "Tests" : "Regression tests", exact: true }).click();
     await page.getByRole("button", { name: "Generate test plan" }).click();
     await page.getByRole("dialog", { name: "Generate test plan" }).getByRole("button", { name: "Generate plan" }).click();
     await page.getByRole("button", { name: "Export", exact: true }).click();
@@ -46,7 +46,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     expect(strFromU8(files["fixture-001.json"])).not.toContain("candidatePresent");
     await page.reload();
     await expect(page.getByRole("button", { name: "Download test package" })).toBeVisible();
-    await page.getByRole("button", { name: "Affected dependencies" }).click();
+    await page.getByRole("button", { name: viewport.width < 650 ? "Impact" : "Affected dependencies", exact: true }).click();
     await expect(page.getByRole("button", { name: /Receipt Service/ })).toBeVisible();
     await page.getByRole("button", { name: /Receipt Service/ }).click();
     await page.getByText("Dependency evidence", { exact: true }).click();

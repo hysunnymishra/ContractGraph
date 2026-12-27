@@ -31,6 +31,8 @@ test("import two specifications and inspect comparison evidence", async ({ page 
   await page.getByRole("button", { name: "Compare versions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Version comparison", exact: true })).toBeVisible();
   await page.getByText("An existing response property was removed.").click();
+  await page.locator(".change-evidence").filter({ hasText: "An existing response property was removed." })
+    .getByText("Technical details", { exact: true }).click();
   await expect(page.getByText("response.property.remove")).toBeVisible();
   await page.getByLabel("Filter by compatibility").selectOption("REVIEW_REQUIRED");
   await expect(page.getByText("The schema constraint changed. Review its effect on existing clients.")).toBeVisible();

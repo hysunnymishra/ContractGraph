@@ -102,11 +102,13 @@ test("explore fictional payment impact and preview without saving", async ({ pag
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo/dependencies");
+  await page.getByRole("button", { name: "Interactive graph", exact: true }).click();
   await page.locator(".flow-node").filter({ hasText: "Payment Service" }).click();
   await expect(page.getByRole("complementary", { name: "Graph details" })).toBeVisible();
   await capture(page, "mobile-graph");
   await page.getByRole("button", { name: "Close details" }).click();
   await page.reload();
+  await page.getByRole("button", { name: "Interactive graph", exact: true }).click();
   await expect(page.locator(".flow-node").filter({ hasText: "Payment Service" })).toBeVisible({ timeout: 30_000 });
 });
 

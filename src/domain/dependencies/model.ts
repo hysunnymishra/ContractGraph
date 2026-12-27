@@ -100,6 +100,7 @@ export function validateEdge(graph: DependencyGraph, input: unknown, editingId?:
 }
 
 export type GraphCommand =
+  | { type: "registerConsumer"; nodes: DependencyNode[]; edges: DependencyEdge[] }
   | { type: "sync"; nodes: DependencyNode[] }
   | { type: "node"; node: DependencyNode }
   | { type: "updateNode"; node: DependencyNode }
@@ -111,6 +112,19 @@ export type GraphCommand =
   | { type: "example"; graph: DependencyGraph };
 
 export function applyGraphCommand(graph: DependencyGraph, command: GraphCommand): DependencyGraph {
+  if (command.type === "registerConsumer") {
+    let next = graph;
+    for (const node of command.nodes) {
+      if (next.nodes.some(item => item.type === node.type && item.label.trim().toLowerCase() === node.label.trim().toLowerCase()))
+        throw new Error("A component with this name already exists. Select it instead.");
+      next = applyGraphCommand(next, { type: "node", node });
+    }
+    for (const edge of command.edges) {
+      if (next.edges.some(item => item.id === edge.id)) throw new Error("Relationship already exists.");
+      next = applyGraphCommand(next, { type: "edge", edge });
+    }
+    return next;
+  }
   if (command.type === "sync") {
     const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
     for (const node of command.nodes) if (!nodes.has(node.id)) nodes.set(node.id, node);

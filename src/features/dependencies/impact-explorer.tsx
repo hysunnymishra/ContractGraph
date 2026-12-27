@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog } from "@/components/dialog";
+import { evidenceValue } from "@/domain/openapi/evidence-presentation";
 import { analyzeImpact, type Impact } from "@/domain/dependencies/impact";
 import { criticalities, type DependencyGraph } from "@/domain/dependencies/model";
 import { createImpactReport, recommendations, reportMarkdown } from "@/domain/dependencies/report";
@@ -73,24 +74,34 @@ export function ImpactExplorer({ graph, comparison, simulated = false, initialFi
     (distance === "ALL" || (distance === "DIRECT") === item.direct) && (evidence === "ALL" || item.status === evidence));
   const inspected = visible.find((item) => item.node.id === selected) || visible[0];
   const uncovered = comparison.changes.filter((change) => !impacts.some((item) => item.finding.id === change.id)).length;
+  const directCount = new Set(matches.filter(i => i.direct).map(i => i.node.id)).size;
+  const indirectCount = new Set(matches.filter(i => !i.direct).map(i => i.node.id)).size;
   const high = new Set(impacts.filter((item) => ["HIGH", "CRITICAL"].includes(item.node.criticality || "")).map((item) => item.node.id)).size;
   return <section className="panel explorer-panel">
     <div className="panel-heading"><div><h2>{simulated ? "Simulated impact" : "Impact Explorer"}</h2>
       <p>{simulated ? "Read-only preview. No contract or graph changes are saved." : "Explore recorded dependencies for each contract finding."}</p></div>
       <button className="button secondary" onClick={() => setExporting(true)}>Export preview</button></div>
-    <p className="impact-disclaimer">{uncovered} findings without known downstream matches · {high} high or critical components to review. Recorded dependencies do not prove runtime failure.</p>
+    <p className="impact-disclaimer">{uncovered} {uncovered === 1 ? "finding" : "findings"} without known downstream matches · {high} high or critical {high === 1 ? "component" : "components"} to review. Recorded dependencies do not prove runtime failure.</p>
     {comparison.changes.length ? <>
       <label className="field">Schema finding<select value={findingId} onChange={(event) => { setFindingId(event.target.value); onFindingChange?.(event.target.value); }}>
         {comparison.changes.map((item) => <option key={item.id} value={item.id}>{item.method.toUpperCase()} {item.path} · {item.explanation}</option>)}</select></label>
       {finding && <div className="impact-item"><CompatibilityBadge value={finding.compatibility} />
-        <h3>What changed</h3><p><code>{finding.location}</code></p>
-        <div className="explorer-values"><div><strong>Previous</strong><pre>{JSON.stringify(finding.oldValue, null, 2)}</pre></div>
-          <div><strong>New</strong><pre>{JSON.stringify(finding.newValue, null, 2)}</pre></div></div>
+        <h3>What changed</h3><p>{finding.method.toUpperCase()} {finding.path} · {finding.explanation}</p>
+        <div className="explorer-values"><div><strong>Original</strong><p>{evidenceValue(finding, "original")}</p></div>
+          <div><strong>Updated</strong><p>{evidenceValue(finding, "updated")}</p></div></div>
+        <details><summary>Technical evidence</summary><p><code>{finding.location}</code> · {finding.ruleId}</p>
+          <pre>{JSON.stringify({ original: finding.oldValue, updated: finding.newValue }, null, 2)}</pre></details>
         <h3>Why it matters</h3><p>{finding.explanation}</p>
         {!simulated && <Link className="text-link" href={"/demo/changes/" + comparison.id + "?finding=" + encodeURIComponent(finding.id)}>Open original finding</Link>}
         {!simulated && <Link className="text-link" href={"/demo/tests?comparison=" + encodeURIComponent(comparison.id) + "&finding=" + encodeURIComponent(finding.id)}>Generate regression tests</Link>}
         <strong>Suggested validation</strong><ul>{recommendations(finding).map((action) => <li key={action}>{action}</li>)}</ul>
       </div>}
+      <div className="impact-summary" role="status">
+        <strong>{matches.length} potentially affected {matches.length === 1 ? "component" : "components"}</strong>
+        <p>{directCount} direct · {indirectCount} indirect</p>
+        {matches.map(item => <p key={item.node.id}>{item.node.label} · {item.status} · {item.direct ? "Direct" : "Indirect"}</p>)}
+        {!matches.length && <p>Downstream impact is unknown for this finding.</p>}
+      </div>
       <div className="explorer-filters">
         <label className="field">Criticality<select value={criticality} onChange={(event) => setCriticality(event.target.value)}>
           <option value="ALL">All</option>{criticalities.map((item) => <option key={item}>{item}</option>)}</select></label>
@@ -104,7 +115,8 @@ export function ImpactExplorer({ graph, comparison, simulated = false, initialFi
           {visible.length ? visible.map((item) => <button className="explorer-result" key={item.node.id}
             aria-pressed={inspected?.node.id === item.node.id} onClick={(event) => { setSelected(item.node.id); if (mobile) { drawerTrigger.current = event.currentTarget; setDrawer(true); } }}>
             <strong>{item.node.label}</strong><span>{item.node.type} · {item.direct ? "Direct" : "Indirect"} · {item.node.criticality || "UNSPECIFIED"}</span>
-          </button>) : <p className="empty-inline">No matching dependencies. Coverage may be incomplete.</p>}
+          </button>) : <p className="empty-inline">{matches.length ? "Filters exclude the registered results. Reset filters to see them." : "Downstream impact is unknown. Register a consumer to trace potential impact."}</p>}
+          {!visible.length && matches.length > 0 && <button className="button secondary" onClick={() => { setCriticality("ALL"); setDistance("ALL"); setEvidence("ALL"); }}>Reset filters</button>}
         </div>
         {inspected && !mobile && <aside className="explorer-inspector" aria-label="Impact details">
           <h3>Impact details</h3><ImpactEntry impact={inspected} graph={graph} />

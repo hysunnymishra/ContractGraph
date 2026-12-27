@@ -61,6 +61,7 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
   const fitRequested = useRef(true);
   const autoFit = useRef(true);
   const [fullscreen, setFullscreen] = useState(false);
+  const [compactView, setCompactView] = useState<"list" | "graph">(initialNode || initialEdge ? "graph" : "list");
   const highlighted = useMemo(() => new Set(highlight?.split(",").filter(Boolean)), [highlight]);
   const highlightedNodes = useMemo(() => {
     const ids = new Set<string>();
@@ -304,7 +305,7 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
       </div></details>
     </div>
     {error && <p className="error-banner" role="alert">{error}</p>}
-    <section className="panel graph-panel">
+    <section className={"panel graph-panel compact-view-" + compactView}>
       <div className="panel-heading"><div><h2>Dependency graph</h2><p>{graph.nodes.length} components · {graph.edges.length} relationships</p>
         {graph.nodes.length > 250 && <button className="text-link" onClick={() => { setShowAll(!showAll); autoFit.current = true; fitRequested.current = true; }}>
           {showAll ? "Use focused view" : "Show all components"}</button>}
@@ -319,6 +320,10 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
           <select aria-label="Filter dependency status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
             <option>All statuses</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select>
         </div>
+      </div>
+      <div className="compact-graph-switch" aria-label="Graph presentation">
+        <button className="button secondary" aria-pressed={compactView === "list"} onClick={() => setCompactView("list")}>Relationship list</button>
+        <button className="button secondary" aria-pressed={compactView === "graph"} onClick={() => setCompactView("graph")}>Interactive graph</button>
       </div>
       <div className={"graph-workspace" + (selectedNode || selectedEdge ? " has-inspector" : "")}>
         <div className="graph-canvas" ref={canvas}>
@@ -362,6 +367,10 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
             }}>Remove component</button>}
             {selectedNode.demonstration && <span className="demo-badge">Fictional example</span>}
             {selectedNode.apiId && <Link className="text-link" href={"/demo/apis/" + encodeURIComponent(selectedNode.apiId)}>View API versions</Link>}
+            {selectedNode.type === "API" && <><strong>Imported endpoints</strong>
+              <p>Containment from the specification. These are not consumer dependencies.</p>
+              {graph.nodes.filter(n => n.type === "ENDPOINT" && n.apiId === selectedNode.apiId).map(n =>
+                <button className="inspector-link" key={n.id} onClick={() => setSelection({ kind: "node", id: n.id })}>{n.label}</button>)}</>}
             <strong>Relationships</strong>
             {graph.edges.filter((edge) => edge.source === selectedNode.id || edge.target === selectedNode.id).map((edge) =>
               <button className="inspector-link" key={edge.id} onClick={() => setSelection({ kind: "edge", id: edge.id })}>
@@ -380,6 +389,14 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
         </aside>}
       </div>
       <div className="graph-legend" aria-label="Graph legend"><span><i className="legend-line" /> Registered</span><span><i className="legend-line dashed" /> Inferred</span><span>Arrows point to consumers</span><span className="mobile-graph-hint">Pan to explore</span></div>
+      <div className="mobile-relationships">
+        <h3>Connected relationships</h3>
+        {graph.edges.map(edge => <button key={edge.id} className="relationship-row" onClick={() => { setCompactView("graph"); selectItem({ kind: "edge", id: edge.id }); }}>
+          <strong>{graph.nodes.find(n => n.id === edge.source)?.label}</strong>
+          <span>↓ {edge.status}</span><strong>{graph.nodes.find(n => n.id === edge.target)?.label}</strong>
+        </button>)}
+        {!graph.edges.length && <p>No relationships registered.</p>}
+      </div>
     </section>
     </section>
     {(dialog === "node" || dialog === "editNode") && <NodeDialog run={run} node={dialog === "editNode" ? selectedNode : undefined} close={() => setDialog(null)} />}

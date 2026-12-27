@@ -79,3 +79,11 @@ There is no authentication, shared tenant storage, cloud persistence, automatic 
 ## Roadmap
 
 Potential next steps include authenticated multi-tenant persistence, access controls, integration discovery and richer remediation workflows. These are not implemented.
+
+## Guided local analysis
+
+Open `/demo/analyze` without signing in. Select two OpenAPI 3.0 or 3.1 JSON or YAML files, each up to 5 MB. Validation and comparison run in the browser. Normalized versions, findings, graph relationships and plans are stored in the current browser profile. Clearing site data removes them.
+
+Use **Affected dependencies** to register a consumer against a finding. Removed fields reference the original version. API endpoint containment comes from imported specifications; consumer relationships are recorded separately. Downstream workflow relationships remain inferred unless explicitly confirmed.
+
+Generated regression packages contain synthetic fixtures and Vitest checks. Review manual cases and integrate sanitized consumer data before relying on them for production compatibility. Unsupported schema constructs can require manual review.

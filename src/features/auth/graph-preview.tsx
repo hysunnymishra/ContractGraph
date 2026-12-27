@@ -23,13 +23,18 @@ export function GraphPreview({ preview }: { preview: PaymentPreview }) {
       <div className="preview-field"><code>response.{preview.field}</code><span className={simulated ? "field-removed" : ""}>{simulated ? "Removed" : "string"}</span></div>
     </div>
     <div className="preview-canvas graph-demo">
-      <div className="preview-nodes">{nodes.map(node=>{
+      <div className="preview-nodes">{nodes.map((node, index)=>{
         const affected = simulated ? preview.impacts.find(i=>i.id === node.id) : undefined;
         return <button key={node.id} type="button" aria-pressed={selected === node.id}
-          onClick={()=>setSelected(node.id)} className={["preview-node",selected===node.id?"selected":"",affected?(affected.direct?"direct-impact":"possible-impact"):""].join(" ")}>
+          onClick={()=>setSelected(node.id)} className={["preview-node",index < 4 ? "path-node" : "unrelated-node",selected===node.id?"selected":"",affected?(affected.direct?"direct-impact":"possible-impact"):""].join(" ")}>
           <small>{node.kind}{affected ? (affected.direct ? " · Direct" : " · Potential") : ""}</small><strong>{node.label}</strong>
-        </button>;
+      </button>;
       })}</div>
+      <div className="preview-relationships">
+        <strong>Registered path</strong>
+        <span>Payments API → GET /payments/{'{id}'} → Payment Service → Checkout Workflow</span>
+        <span>Reporting Integration · No registered path to this field</span>
+      </div>
     </div>
     <div className="preview-evidence" aria-live="polite">
       <strong>{simulated ? "Potential impact" : selectedNode?.label}</strong>

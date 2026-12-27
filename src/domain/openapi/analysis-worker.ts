@@ -1,11 +1,19 @@
 import { createSpecVersion } from "./import";
 import { compareContracts } from "./compare";
+import type { SpecVersion } from "./types";
 
-self.onmessage = async (event: MessageEvent<{ apiId: string; original: { text: string; name: string }; updated: { text: string; name: string } }>) => {
+self.onmessage = async (event: MessageEvent<
+  { kind: "preview"; text: string; name: string } |
+  { kind: "compare"; apiId: string; original: SpecVersion; updated: SpecVersion }
+>) => {
   try {
+    if (event.data.kind === "preview") {
+      self.postMessage({ preview: await createSpecVersion(event.data.text, event.data.name, "preview") });
+      return;
+    }
     const { apiId, original, updated } = event.data;
-    const before = await createSpecVersion(original.text, original.name, apiId);
-    const after = await createSpecVersion(updated.text, updated.name, apiId);
+    const before = { ...original, apiId };
+    const after = { ...updated, apiId };
     const comparison = { id: crypto.randomUUID(), apiId, apiName: before.title, fromId: before.id, toId: after.id,
       fromVersion: before.version, toVersion: after.version, createdAt: new Date().toISOString(),
       changes: compareContracts(before.contract, after.contract),

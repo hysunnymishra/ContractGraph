@@ -6,14 +6,16 @@ test("analysis recovers from a cancelled worker and malformed input", async ({ p
   page.on("worker", worker => workerUrls.push(worker.url()));
   await page.addInitScript(() => {
     const NativeWorker = window.Worker;
-    let starts = 0;
+    let cancelled = false;
     window.Worker = class extends NativeWorker {
-      constructor(url: string | URL, options?: WorkerOptions) {
-        super(url, options);
-        if (++starts === 1) {
-          // Stop the first worker before it can report readiness.
-          this.terminate();
+      override postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
+        if (!cancelled && typeof message === "object" && message !== null && "kind" in message && message.kind === "compare") {
+          cancelled = true;
+          document.documentElement.dataset.compareIntercepted = "true";
+          return;
         }
+        if (Array.isArray(options)) super.postMessage(message, options);
+        else super.postMessage(message, options);
       }
     };
   });
@@ -22,17 +24,17 @@ test("analysis recovers from a cancelled worker and malformed input", async ({ p
   const updated = page.getByLabel("Updated specification");
   const scenario = productScenarios[0];
   await original.setInputFiles({ name: "original.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(scenario.before)) });
-  await updated.setInputFiles({ name: "updated.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(scenario.after)) });
-  await page.getByRole("button", { name: "Compare specifications" }).click();
-  await page.getByRole("button", { name: "Cancel analysis" }).click();
   await updated.setInputFiles({ name: "invalid.json", mimeType: "application/json", buffer: Buffer.from("{broken") });
-  await page.getByRole("button", { name: "Compare specifications" }).click();
-  await expect(page.getByRole("alert")).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText(/invalid|JSON|parse/i).first()).toBeVisible();
   await updated.setInputFiles({ name: "updated.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(scenario.after)) });
-  await page.getByRole("button", { name: "Compare specifications" }).click();
-  await expect(page.getByRole("heading", { name: "Version comparison" })).toBeVisible({ timeout: 60000 });
+  const compare = page.getByRole("button", { name: "Compare specifications" });
+  await expect(compare).toBeEnabled();
+  await compare.click();
+  await expect(page.locator("html")).toHaveAttribute("data-compare-intercepted", "true");
+  await page.getByRole("button", { name: "Cancel analysis" }).click();
+  await compare.click();
+  await expect(page.getByRole("heading", { name: "Version comparison" })).toBeVisible();
   const workerUrl = workerUrls.at(-1);
-  expect(workerUrl).toBeTruthy();
   if (!workerUrl) throw new Error("Analysis worker URL was not observed.");
   const asset = await page.request.get(workerUrl);
   expect(asset.ok()).toBeTruthy();
