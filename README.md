@@ -1,65 +1,167 @@
+<div align="center">
+
 # ContractGraph
 
-ContractGraph is a local workspace for understanding how API contract changes may affect the services and workflows that consume them. It compares OpenAPI versions and connects findings to a manually maintained dependency graph so engineers can investigate downstream impact.
+**Know what breaks before you ship.**
 
-## Current features
+Compare OpenAPI versions, trace changed fields to the services that use them,<br>
+and generate regression tests for the behavior those services expect.
 
-- Register APIs and import OpenAPI 3.0 and 3.1 JSON or YAML specifications up to 5 MB.
-- Compare imported versions and inspect classified findings, rule IDs, locations and old and new values.
-- Register services, integrations and workflows. API and endpoint nodes are derived from the local catalog and imported contracts.
-- Record, edit and remove directed relationships with confirmed or inferred status and evidence.
-- Explore and arrange the graph, filter nodes and relationships, and inspect impact paths for saved comparisons.
-- Generate local regression plans and export standalone TypeScript/Vitest packages with synthetic fixtures.
+[**Analyze API changes ↗**](https://contractgraph.netlify.app/demo/analyze) · [Explore the demo](https://contractgraph.netlify.app/demo) · [Run locally](#run-locally)
 
-## Architecture
+![OpenAPI 3.0 and 3.1](https://img.shields.io/badge/OpenAPI-3.0%20%7C%203.1-3155CC?style=flat-square)
+![JSON and YAML](https://img.shields.io/badge/Formats-JSON%20%7C%20YAML-334155?style=flat-square)
+![Browser local](https://img.shields.io/badge/Analysis-In%20browser-087F68?style=flat-square)
 
-Next.js App Router serves the interface. React and TypeScript implement the workspace, with Tailwind CSS and shared UI styles. React Flow renders the dependency graph. Zod validates input, YAML and Ajv support specification parsing and validation, and the domain modules normalize and compare contracts. The impact engine traverses recorded relationships with cycle detection. The catalog lives in localStorage, while versions, comparisons and graph data live in IndexedDB.
+</div>
 
-- `src/app` contains routes.
-- `src/features` and `src/components` contain interfaces and shared components.
-- `src/domain/openapi`, `src/domain/dependencies` and `src/domain/regression` contain comparison, impact and regression planning logic.
-- `src/data` contains browser persistence and fictional examples.
-- `tests` and `e2e` contain Vitest and Playwright tests.
+---
 
-## Getting started
+## From a missing field to an affected workflow
 
-Use Node.js 24 and pnpm 11. The project pins pnpm in `package.json`.
+A payments API still returns `200 OK`, but its new contract drops `payment_status`. The team preparing the release needs to know which consumers expect that field and what to test before shipping.
+
+ContractGraph compares the two specifications and follows the dependencies you register. In this example, **Payment Reader** consumes the field directly. **Receipt Delivery** depends on that service.
+
+```mermaid
+flowchart LR
+    A["GET /payments"] -->|payment_status removed| B["Payment Reader"]
+    B -->|feeds| C["Receipt Delivery"]
+    classDef endpoint fill:#fff1f2,stroke:#e11d48,color:#881337
+    classDef service fill:#eff6ff,stroke:#2563eb,color:#1e3a8a
+    classDef workflow fill:#f0fdfa,stroke:#0d9488,color:#134e4a
+    class A endpoint
+    class B service
+    class C workflow
+```
+
+| What changed? | What can the team do? |
+| --- | --- |
+| The response lost a required string | Inspect the old and new schemas, severity, rule and exact field location. |
+| One service reads the field directly | Confirm whether its parser handles a missing value. |
+| One workflow depends on that service | Verify receipt delivery with a response that omits the field. |
+
+For removed fields, register the consumer against the original version. Confirm the workflow relationship separately if you know the service feeds it. Otherwise it remains inferred.
+
+> **How to read impact** — Direct and indirect describe the dependency path. Confirmed and inferred describe the evidence behind a relationship. Neither proves a runtime failure. Without a matching registration, downstream impact remains unknown.
+
+## Try it without an account
+
+1. Open the [analyzer](https://contractgraph.netlify.app/demo/analyze) and choose **Try with sample APIs**, or select your original and updated specifications. Each file can be up to **5 MB**.
+2. Check the API names and versions. Choose **Compare specifications** and open a finding to see the field, before-and-after values and suggested action.
+3. In **Affected dependencies** (**Impact** on mobile), choose **Register a consumer**. Select a service, optionally connect a workflow, review the evidence and save.
+4. Open **Regression tests**, generate a plan and review its cases. Download the ZIP and follow the included README to run the Vitest checks.
+
+<details>
+<summary><strong>Reproduce the payment example with two small YAML files</strong></summary>
+
+Save the following blocks as separate files. Load version 1 as the original and version 2 as the update.
+
+**payments-v1.yaml**
+
+```yaml
+openapi: 3.0.3
+info: { title: Payments, version: "1.0.0" }
+paths:
+  /payments:
+    get:
+      responses:
+        "200":
+          description: Payment details
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, payment_status]
+                properties:
+                  id: { type: string }
+                  payment_status: { type: string }
+```
+
+**payments-v2.yaml**
+
+```yaml
+openapi: 3.0.3
+info: { title: Payments, version: "2.0.0" }
+paths:
+  /payments:
+    get:
+      responses:
+        "200":
+          description: Payment details
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+```
+
+**Expected finding** — A breaking change on `GET /payments`. The response property `payment_status` was removed. This differs from returning the property with a value of `null`.
+
+To reproduce the graph, register **Payment Reader** against the original field and connect **Receipt Delivery** as its workflow. The expected result is one direct and one indirect match.
+
+</details>
+
+## What the workspace includes
+
+| Area | Capabilities |
+| --- | --- |
+| API registry | Import JSON or YAML, validate OpenAPI 3.0 or 3.1, inspect metadata and keep version history. |
+| Contract comparison | Compare requests and responses, resolve local references and filter breaking, review-required and non-breaking changes. |
+| Dependency graph | Connect endpoints, services and workflows. Map nested fields and array properties to specific contract versions. |
+| Impact Explorer | Follow downstream paths, inspect evidence, filter by criticality and preview a proposed change. |
+| Regression tests | Generate TypeScript and Vitest checks with synthetic fixtures. Review unsupported cases separately. |
+| Reports and history | Reopen saved comparisons, export impact reports as JSON or Markdown and download a workspace backup. |
+
+## Run locally
+
+Use **Node.js 24** and **pnpm 11.29.1**. The browser-local workspace runs without Supabase credentials.
 
 ```bash
+git clone https://github.com/hysunnymishra/ContractGraph.git
+cd ContractGraph
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open http://localhost:3000. For a production build, run `pnpm build` followed by `pnpm start`.
+Open [localhost:3000/demo/analyze](http://localhost:3000/demo/analyze). To explore the landing page first, visit [localhost:3000](http://localhost:3000).
 
-## Import and compare
+<details>
+<summary><strong>Optional Supabase setup</strong></summary>
 
-1. In API Registry, add an API and open its details, or select **Load example API** for two fictional contracts.
-2. Select **Import specification** for each version. Specification URLs are stored as references and are not fetched.
-3. Choose the original and new versions and select **Compare versions**.
-4. Expand a finding to inspect its evidence. Use Changes to reopen saved comparisons.
+Supabase powers email authentication, organization onboarding and workspace access. The analyzer keeps its contracts, comparisons, dependency graph and test plans in the current browser.
 
-## Explore dependencies
+Use [.env.example](.env.example) as the template for a private `.env.local` file. Keep any existing configuration intact.
 
-1. Open Dependencies and select **Add component** to register a service, integration or workflow.
-2. Select **Register dependency** and choose an upstream source and downstream target. Record evidence and mark the relationship confirmed or inferred.
-3. Select a relationship to edit or remove it. Connect handles to register a relationship, or use the dialog. Drag nodes to save their positions.
-4. For a field dependency, choose an endpoint and enable **Track a specific contract field**. Select an imported version and field.
-5. Open a saved comparison and select **Analyze impact** to inspect recorded paths and their evidence. A confirmed relationship does not establish operational impact.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Client publishable key |
+| `APP_URL` | Application origin, such as `http://localhost:3000` |
+| `AUTH_FLOW_SECRET` | Server-only signing secret for authentication flows |
 
-Use **Preview impact** on an API details page to simulate two versions without saving. Use **Export preview** in the Impact Explorer to review a report.
+Follow the [authentication guide](docs/supabase-auth-configuration.md) for secret generation, redirects and email configuration. Review [database migrations](docs/database-migrations.md) before configuring a new database.
 
-For the payment demonstration, select **Load payment example** in Dependencies. For another fictional graph and comparison, select **Load fictional example** in Dependencies, then open the Orders API comparison in Changes.
+Run `pnpm check:supabase` to check Auth endpoint reachability. Verify sign-in and database authorization separately.
 
-## Classification
+</details>
 
-The comparison engine uses directional rules. For example, narrowing accepted request values can break callers, while widening possible response values can break consumers. Unsupported or uncertain schema changes require review. Locations refer to the normalized contract and may differ from the original document. See [Compatibility rules](docs/compatibility.md) for scope and limitations. See [Dependency intelligence](docs/dependency-intelligence.md) for field tracking, traversal, migration and export details.
+## Architecture
 
-## Regression tests
+A Next.js App Router application written in TypeScript. A Web Worker handles parsing and comparison so the interface can remain responsive. The domain modules supply the same evidence to the comparison, graph and test views.
 
-Open a comparison and select **Generate regression tests**. Select findings and confirm consumer expectations, then review the plan in **Regression Tests**. Export a ZIP or individual files from the preview. The payment example demonstrates an optional removed field and a manual review scenario. See [Regression test intelligence](docs/regression-test-intelligence.md) for supported rules, package instructions and limitations.
+| Location | Responsibility |
+| --- | --- |
+| [src/app](src/app/) | Routes, layouts and application styles |
+| [src/components](src/components/) | Shared controls and workspace navigation |
+| [src/features](src/features/) | Analyzer, React Flow graph, impact views and test planning |
+| [src/domain](src/domain/) | Contract rules, dependency traversal and regression generation |
+| [src/data](src/data/) | IndexedDB, localStorage and fictional examples |
+| [supabase](supabase/) | PostgreSQL migrations, access policies and database tests |
 
-## Checks
+## Verification
 
 ```bash
 pnpm lint
@@ -67,23 +169,29 @@ pnpm typecheck
 pnpm test
 pnpm exec playwright install chromium
 pnpm test:e2e
+pnpm check:database
 pnpm build
 ```
 
-## Storage and limitations
+For a local production preview, run `pnpm start` after `pnpm build`.
 
-Data stays in the current browser profile. Browser storage can be cleared or evicted, so retain original specifications separately. Normalized contracts and findings are retained locally. Avoid importing confidential contracts into shared browser profiles. Settings can clear the local workspace.
+The database check uses an isolated PostgreSQL environment with test shims. For native Supabase, authorization and concurrency checks, follow the [local database testing guide](docs/local-supabase-testing.md).
 
-There is no authentication, shared tenant storage, cloud persistence, automatic monitoring or automated test generation. Dependencies are recorded manually. Impact results reflect the available graph and require verification with component owners. Schema comparison does not prove full JSON Schema equivalence.
+## Privacy and limits
 
-## Roadmap
+- **Storage** — The no-login analyzer processes specifications in your browser. Data is local to that browser profile and site. Avoid importing confidential contracts on shared profiles. Clearing site data removes saved work. Export a backup first. The app currently supports backup export only.
+- **Coverage** — Complex schema composition can require manual review. Authentication requirements, callbacks, webhooks and response headers are outside the documented comparison scope.
+- **Impact** — The graph relies on recorded dependencies. Live traffic monitoring and automatic discovery of consumers are outside the current workflow.
+- **Test evidence** — Generated fixtures exercise selected contract expectations. Run the tests against sanitized consumer data before relying on them for a release. Review exports before sharing.
 
-Potential next steps include authenticated multi-tenant persistence, access controls, integration discovery and richer remediation workflows. These are not implemented.
+## Documentation
 
-## Guided local analysis
+[Compatibility rules](docs/compatibility.md) · [Dependency analysis](docs/dependency-intelligence.md) · [Regression tests](docs/regression-test-intelligence.md) · [Database security](docs/database-security.md) · [Netlify deployment](docs/netlify-deployment.md)
 
-Open `/demo/analyze` without signing in. Select two OpenAPI 3.0 or 3.1 JSON or YAML files, each up to 5 MB. Validation and comparison run in the browser. Normalized versions, findings, graph relationships and plans are stored in the current browser profile. Clearing site data removes them.
+---
 
-Use **Affected dependencies** to register a consumer against a finding. Removed fields reference the original version. API endpoint containment comes from imported specifications; consumer relationships are recorded separately. Downstream workflow relationships remain inferred unless explicitly confirmed.
+<div align="center">
 
-Generated regression packages contain synthetic fixtures and Vitest checks. Review manual cases and integrate sanitized consumer data before relying on them for production compatibility. Unsupported schema constructs can require manual review.
+[**Compare two OpenAPI specifications ↗**](https://contractgraph.netlify.app/demo/analyze)
+
+</div>
