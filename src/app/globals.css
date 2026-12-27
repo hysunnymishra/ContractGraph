@@ -514,3 +514,21 @@ h1 { font-size: clamp(26px, 2.2vw, 32px); letter-spacing: -1.15px; font-weight: 
 @media (max-width: 600px) {
   .graph-legend .mobile-graph-hint { display: inline-flex; }
 }
+
+.plan-workspace { display: grid; grid-template-columns: minmax(190px, 260px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.plan-list, .plan-picker { padding: 18px; min-width: 0; }
+.plan-list h2, .plan-picker h2 { margin-bottom: 12px; }
+.plan-picker .button { margin: 6px 6px 0 0; }
+.plan-detail { min-width: 0; overflow: hidden; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 18px; }
+.plan-scenarios { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 2fr); gap: 14px; padding: 16px 18px; }
+.scenario-detail { min-width: 0; overflow-wrap: anywhere; }
+.scenario-detail .plan-actions { padding: 8px 0; }
+.plan-options { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; padding: 10px; }
+.plan-options legend { font-weight: 600; font-size: 13px; }
+.plan-options label { display: flex; align-items: start; gap: 8px; padding: 6px 0; overflow-wrap: anywhere; }
+.plan-options input { flex: none; }
+@media (max-width: 850px) {
+  .plan-workspace, .plan-scenarios { grid-template-columns: minmax(0, 1fr); }
+}
+.scenario-detail .report-preview { white-space: pre; overflow: auto; max-height: 420px; }

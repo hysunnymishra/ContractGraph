@@ -124,5 +124,5 @@ test("migrates version 2 IndexedDB records without losing data", async ({ page }
     };
     request.onerror = () => reject(request.error);
   }));
-  expect(migrated).toEqual({ version: 3, criticality: "UNSPECIFIED" });
+  expect(migrated).toEqual({ version: 4, criticality: "UNSPECIFIED" });
 });

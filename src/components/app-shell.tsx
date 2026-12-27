@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Activity, Bell, Boxes, ChevronDown, ChevronRight, Command, GitBranch, LayoutDashboard, Layers3, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings2, X } from "lucide-react";
+import { Activity, Bell, Boxes, ChevronDown, ChevronRight, Command, GitBranch, LayoutDashboard, Layers3, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings2, X, FlaskConical } from "lucide-react";
 import { useWorkspace } from "@/features/catalog/workspace-provider";
 import { AddApiDialog } from "@/features/catalog/add-api-dialog";
 import { Dialog } from "@/components/dialog";
@@ -13,6 +13,7 @@ const navigation = [
   { href: "/apis", label: "API Registry", icon: Layers3 },
   { href: "/changes", label: "Changes", icon: Activity },
   { href: "/dependencies", label: "Dependencies", icon: GitBranch },
+  { href: "/tests", label: "Regression Tests", icon: FlaskConical },
   { href: "/settings", label: "Settings", icon: Settings2 },
 ];
 const sidebarKey = "contractgraph.sidebar.collapsed";

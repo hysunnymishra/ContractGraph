@@ -9,6 +9,7 @@ ContractGraph is a local workspace for understanding how API contract changes ma
 - Register services, integrations and workflows. API and endpoint nodes are derived from the local catalog and imported contracts.
 - Record, edit and remove directed relationships with confirmed or inferred status and evidence.
 - Explore and arrange the graph, filter nodes and relationships, and inspect impact paths for saved comparisons.
+- Generate local regression plans and export standalone TypeScript/Vitest packages with synthetic fixtures.
 
 ## Architecture
 
@@ -16,7 +17,7 @@ Next.js App Router serves the interface. React and TypeScript implement the work
 
 - `src/app` contains routes.
 - `src/features` and `src/components` contain interfaces and shared components.
-- `src/domain/openapi` and `src/domain/dependencies` contain comparison and impact logic.
+- `src/domain/openapi`, `src/domain/dependencies` and `src/domain/regression` contain comparison, impact and regression planning logic.
 - `src/data` contains browser persistence and fictional examples.
 - `tests` and `e2e` contain Vitest and Playwright tests.
 
@@ -53,6 +54,10 @@ For the payment demonstration, select **Load payment example** in Dependencies. 
 ## Classification
 
 The comparison engine uses directional rules. For example, narrowing accepted request values can break callers, while widening possible response values can break consumers. Unsupported or uncertain schema changes require review. Locations refer to the normalized contract and may differ from the original document. See [Compatibility rules](docs/compatibility.md) for scope and limitations. See [Dependency intelligence](docs/dependency-intelligence.md) for field tracking, traversal, migration and export details.
+
+## Regression tests
+
+Open a comparison and select **Generate regression tests**. Select findings and confirm consumer expectations, then review the plan in **Regression Tests**. Export a ZIP or individual files from the preview. The payment example demonstrates an optional removed field and a manual review scenario. See [Regression test intelligence](docs/regression-test-intelligence.md) for supported rules, package instructions and limitations.
 
 ## Checks
 

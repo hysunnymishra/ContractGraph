@@ -372,6 +372,7 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
             {selectedEdge.confidence && <p>Confidence: {selectedEdge.confidence}</p>}
             {selectedEdge.demonstration && <span className="demo-badge">Fictional example</span>}
             <button className="button secondary" onClick={() => setDialog("edit")}>Edit dependency</button>
+            <Link className="text-link" href={"/tests?dependency=" + encodeURIComponent(selectedEdge.id)}>Plan regression tests</Link>
           </> : <p>Select a component or relationship to inspect its details.</p>}
         </aside>}
       </div>

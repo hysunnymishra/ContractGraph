@@ -7,7 +7,7 @@ export const paymentSpecs = ["1.0.0", "2.0.0"].map((version, index) => JSON.stri
   openapi: "3.0.3", info: { title: "Fictional Payment Processing API", version },
   paths: { "/payments/{id}": { get: {
     parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
-    responses: { "200": { description: "Payment", content: { "application/json": { schema: {
+    responses: { ...(index === 0 ? { "404": { description: "Fictional missing payment" } } : {}), "200": { description: "Payment", content: { "application/json": { schema: {
       type: "object", properties: { id: { type: "string" }, ...(index === 0 ? { payment_status: { type: "string" } } : {}) },
     } } } } },
   } } },
