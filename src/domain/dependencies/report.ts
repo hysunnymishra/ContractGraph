@@ -13,8 +13,11 @@ export function recommendations(change: Change): string[] {
 // Free-form evidence, descriptions and raw schema values are deliberately excluded.
 // Labels are sanitized for common credential formats. Preview before sharing.
 export function sanitizeLabel(value: string): string {
-  return value.replace(/(?:https?:\/\/)[^\s]+/gi, "[redacted URL]")
-    .replace(/\b(?:gh[pousr]_|github_pat_|sk-|AKIA)[A-Za-z0-9_-]{12,}\b/g, "[redacted]")
+  if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(value)) return "[redacted]";
+  return value.replace(/\b(?:https?|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?):\/\/[^\s]+/gi, "[redacted URL]")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[redacted]")
+    .replace(/\b(?:sb_(?:secret|publishable)_|gh[pousr]_|github_pat_|sk-|AKIA)[A-Za-z0-9_-]{12,}\b/g, "[redacted]")
+    .replace(/\b(?:password|passwd|secret|token|api[_-]?key|access[_-]?key)\s*[:=]\s*["']?[^\s,;]+/gi, "[redacted]")
     .replace(/\bBearer\s+\S+/gi, "[redacted]")
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted email]")
     .replace(/[\r\n\x00-\x1f]/g, " ").slice(0, 120);

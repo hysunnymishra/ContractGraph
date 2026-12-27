@@ -64,6 +64,25 @@ export const edgeInput = z.object({
 });
 export type EdgeInput = z.infer<typeof edgeInput>;
 
+const pointerPart = (value: string) => value.replace(/~/g, "~0").replace(/\//g, "~1");
+
+function validLocation(location: ContractLocation): boolean {
+  const prefix = "/paths/" + pointerPart(location.path) + "/" + location.method.toLowerCase() + "/";
+  if (!location.pointer.startsWith(prefix)) return false;
+  const part = location.pointer.slice(prefix.length);
+  if (location.direction === "response") {
+    if (!location.status || !part.startsWith("responses/" + pointerPart(location.status) + "/")) return false;
+  } else if (part.startsWith("responses/")) return false;
+  return !location.media || part.includes("content/" + pointerPart(location.media) + "/");
+}
+
+function sameLocation(a?: ContractLocation, b?: ContractLocation): boolean {
+  if (!a || !b) return a === b;
+  return a.apiId === b.apiId && a.versionId === b.versionId && a.path === b.path &&
+    a.method.toLowerCase() === b.method.toLowerCase() && a.direction === b.direction &&
+    a.status === b.status && a.media === b.media && a.pointer === b.pointer;
+}
+
 export function validateEdge(graph: DependencyGraph, input: unknown, editingId?: string): EdgeInput {
   const edge = edgeInput.parse(input);
   if (!graph.nodes.some((node) => node.id === edge.source) || !graph.nodes.some((node) => node.id === edge.target))
@@ -71,9 +90,11 @@ export function validateEdge(graph: DependencyGraph, input: unknown, editingId?:
   if (graph.nodes.some((node) => node.id === edge.target && (node.type === "API" || node.type === "ENDPOINT")))
     throw new Error("Choose a service, integration or workflow as the downstream target.");
   if (edge.source === edge.target) throw new Error("A node cannot depend on itself.");
+  if (edge.location && !validLocation(edge.location))
+    throw new Error("The contract field does not match its direction, status or media type.");
   if (edge.location && edge.source !== endpointNodeId(edge.location.apiId, edge.location.method, edge.location.path))
     throw new Error("Field dependencies must start at their API endpoint.");
-  if (graph.edges.some((item) => item.id !== editingId && item.source === edge.source && item.target === edge.target && item.relationship === edge.relationship && JSON.stringify(item.location) === JSON.stringify(edge.location)))
+  if (graph.edges.some((item) => item.id !== editingId && item.source === edge.source && item.target === edge.target && item.relationship === edge.relationship && sameLocation(item.location, edge.location)))
     throw new Error("This relationship already exists. Edit the existing dependency.");
   return edge;
 }

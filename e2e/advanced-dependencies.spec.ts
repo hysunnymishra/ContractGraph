@@ -3,8 +3,9 @@ import { mkdir } from "node:fs/promises";
 
 async function capture(page: Page, name: string) {
   if (!process.env.CAPTURE_SCREENSHOTS) return;
-  await mkdir("docs/screenshots", { recursive: true });
-  await page.screenshot({ path: "docs/screenshots/" + name + ".png" });
+  const directory = process.env.CG_SCREENSHOT_DIR || "docs/screenshots";
+  await mkdir(directory, { recursive: true });
+  await page.screenshot({ path: directory + "/" + name + ".png" });
 }
 async function storedRecords(page: Page) {
   return page.evaluate(async () => {
@@ -77,6 +78,17 @@ test("explore fictional payment impact and preview without saving", async ({ pag
   await page.getByLabel("Format").selectOption("md");
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileResult = page.getByRole("button", { name: /Payment Service/ });
+  await mobileResult.click();
+  const mobileDetails = page.getByRole("dialog", { name: "Impact details" });
+  await expect(mobileDetails).toBeVisible();
+  await expect(mobileDetails.getByRole("button", { name: "Close dialog" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(mobileDetails).toBeHidden();
+  await expect(mobileResult).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await page.getByRole("link", { name: "Version comparison" }).click();
   await expect(page.getByRole("heading", { name: "Version comparison" })).toBeVisible();
   await page.getByRole("link", { name: "View API versions" }).click();
@@ -125,4 +137,36 @@ test("migrates version 2 IndexedDB records without losing data", async ({ page }
     request.onerror = () => reject(request.error);
   }));
   expect(migrated).toEqual({ version: 4, criticality: "UNSPECIFIED" });
+});
+
+test("persists manually dragged graph positions after refresh", async ({ page }) => {
+  await page.goto("/demo/dependencies");
+  await page.getByText("Examples", { exact: true }).click();
+  await page.getByRole("button", { name: "Load payment example" }).click();
+  const service = page.locator(".react-flow__node").filter({ hasText: "Payment Service" });
+  await expect(service).toBeVisible();
+  await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
+  const box = await service.boundingBox();
+  if (!box) throw new Error("Service node is unavailable.");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 55, box.y + box.height / 2 + 35, { steps: 10 });
+  await page.mouse.up();
+  const readPosition = () => page.evaluate(async () => {
+    return await new Promise<{ x: number; y: number } | undefined>((resolve, reject) => {
+      const request = indexedDB.open("contractgraph-intelligence");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const read = db.transaction("dependencyGraph").objectStore("dependencyGraph").get("workspace");
+        read.onsuccess = () => { resolve(read.result?.positions["payment-demo-service"]); db.close(); };
+        read.onerror = () => reject(read.error);
+      };
+    });
+  });
+  await expect.poll(readPosition).toBeDefined();
+  const saved = await readPosition();
+  await page.reload();
+  await expect(service).toBeVisible();
+  expect(await readPosition()).toEqual(saved);
 });

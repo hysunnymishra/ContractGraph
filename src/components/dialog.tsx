@@ -3,8 +3,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
-export function Dialog({ title, description, onClose, children }: {
-  title: string; description: string; onClose: () => void; children: ReactNode;
+export function Dialog({ title, description, onClose, children, className = "" }: {
+  title: string; description: string; onClose: () => void; children: ReactNode; className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -12,7 +12,7 @@ export function Dialog({ title, description, onClose, children }: {
     dialog?.showModal();
     return () => { dialog?.close(); };
   }, []);
-  return <dialog ref={ref} className="dialog" onCancel={onClose} aria-labelledby="dialog-title" aria-describedby="dialog-description"
+  return <dialog ref={ref} className={"dialog " + className} onCancel={onClose} aria-labelledby="dialog-title" aria-describedby="dialog-description"
     onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="dialog-content">
       <button type="button" className="icon-button dialog-close" aria-label="Close dialog" onClick={onClose}><X size={18} /></button>

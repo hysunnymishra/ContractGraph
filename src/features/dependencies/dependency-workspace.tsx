@@ -213,9 +213,10 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
       return next;
     });
   }, []);
-  async function savePosition(id: string, position: Position) {
-    try { await run({ type: "position", id, position }); }
-    catch { setError("The graph position could not be saved."); }
+  async function savePositions(nodes: FlowNode[]) {
+    const positions = Object.fromEntries(nodes.map((node) => [node.id, node.position]));
+    try { await run({ type: "positions", positions }); }
+    catch { setError("The graph positions could not be saved."); }
   }
   async function editGraph(command: GraphCommand) {
     const previous = command.type === "edge" ? graph.edges.find((edge) => edge.id === command.edge.id)
@@ -327,7 +328,9 @@ export function DependencyWorkspace({ initialNode, initialEdge, highlight }: { i
             onMoveStart={(event) => { if (event) autoFit.current = false; }}
             onNodeClick={(_, node) => selectItem({ kind: "node", id: node.id })}
             onEdgeClick={(_, edge) => selectItem({ kind: "edge", id: edge.id })}
-            onPaneClick={() => setSelection(null)} onNodeDragStop={(_, node) => void savePosition(node.id, node.position)}
+            onPaneClick={() => setSelection(null)}
+            onNodeDragStop={(_, node, dragged) => void savePositions(dragged.length ? dragged : [node])}
+            onSelectionDragStop={(_, dragged) => void savePositions(dragged)}
             isValidConnection={(connection) => {
               if (!connection.source || !connection.target) return false;
               try {

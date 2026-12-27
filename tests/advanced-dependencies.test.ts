@@ -66,6 +66,16 @@ describe("advanced traversal", () => {
     expect(() => validateEdge(data, edge("bad-field", "a", "b", location))).toThrow();
     expect(validateEdge(data, edge("different", endpoint, "a", { ...location, pointer: pointer + "/id" }))).toBeTruthy();
   });
+  it("rejects inconsistent field metadata and detects reordered duplicate locations", () => {
+    const data = graph();
+    for (const patch of [{ status: "404" }, { media: "text/plain" }, { direction: "request" as const }, { path: "/other" }]) {
+      const invalid = { ...location, ...patch };
+      expect(() => validateEdge(data, edge("invalid", endpointNodeId(invalid.apiId, invalid.method, invalid.path), "a", invalid))).toThrow();
+    }
+    const reordered: ContractLocation = { pointer: location.pointer, media: location.media, status: location.status,
+      direction: location.direction, method: "GET", path: location.path, versionId: location.versionId, apiId: location.apiId };
+    expect(() => validateEdge(data, edge("duplicate", endpoint, "a", reordered))).toThrow("already exists");
+  });
   it("preserves pinned layout and leaves simulation inputs unchanged", () => {
     const data = graph(); data.positions.a = { x: 12, y: 34 };
     const before = JSON.stringify({ data, comparison });
@@ -76,6 +86,19 @@ describe("advanced traversal", () => {
   });
 });
 describe("report exports", () => {
+  it("redacts database URLs, JWTs, key formats and credential assignments", () => {
+    const jwt = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJmaWN0aW9uIn0", "signature123456"].join(".");
+    for (const value of [
+      "postgresql://user:example@db.example.test/app",
+      "sb_secret_" + "x".repeat(24), "sb_publishable_" + "x".repeat(24),
+      jwt, "password=example-value", "-----BEGIN PRIVATE KEY-----",
+    ]) expect(sanitizeLabel(value)).not.toContain(value);
+    const data = graph();
+    data.nodes[2].label = "token=example-value";
+    const report = createImpactReport(data, { ...comparison, apiName: jwt });
+    expect(JSON.stringify(report) + reportMarkdown(report)).not.toContain("example-value");
+    expect(JSON.stringify(report) + reportMarkdown(report)).not.toContain(jwt);
+  });
   it("excludes raw contracts and free-form evidence and sanitizes labels", () => {
     const data = graph(); data.edges[0].evidence = "private evidence"; data.nodes[2].owner = "private owner";
     const report = createImpactReport(data, { ...comparison, apiName: "contact@example.com" }, true);

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog } from "@/components/dialog";
 import { analyzeImpact, type Impact } from "@/domain/dependencies/impact";
 import { criticalities, type DependencyGraph } from "@/domain/dependencies/model";
@@ -44,6 +44,14 @@ function ImpactEntry({ impact, graph }: { impact: Impact; graph: DependencyGraph
   </article>;
 }
 
+const mobileQuery = "(max-width: 900px)";
+function subscribeMobile(listener: () => void) {
+  const query = window.matchMedia(mobileQuery);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+const mobileSnapshot = () => window.matchMedia(mobileQuery).matches;
+
 export function ImpactExplorer({ graph, comparison, simulated = false, initialFinding }: { graph: DependencyGraph; comparison: Comparison; simulated?: boolean; initialFinding?: string }) {
   const [findingId, setFindingId] = useState(comparison.changes.find((item) => item.id === initialFinding)?.id || comparison.changes[0]?.id || "");
   const [criticality, setCriticality] = useState("ALL");
@@ -51,6 +59,12 @@ export function ImpactExplorer({ graph, comparison, simulated = false, initialFi
   const [evidence, setEvidence] = useState("ALL");
   const [selected, setSelected] = useState("");
   const [drawer, setDrawer] = useState(false);
+  const drawerTrigger = useRef<HTMLButtonElement>(null);
+  function closeDrawer() {
+    setDrawer(false);
+    requestAnimationFrame(() => drawerTrigger.current?.focus());
+  }
+  const mobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, () => false);
   const [exporting, setExporting] = useState(false);
   const impacts = useMemo(() => analyzeImpact(graph, comparison), [graph, comparison]);
   const finding = comparison.changes.find((item) => item.id === findingId);
@@ -88,15 +102,17 @@ export function ImpactExplorer({ graph, comparison, simulated = false, initialFi
       <div className="explorer-workspace">
         <div className="explorer-results">
           {visible.length ? visible.map((item) => <button className="explorer-result" key={item.node.id}
-            aria-pressed={inspected?.node.id === item.node.id} onClick={() => { setSelected(item.node.id); setDrawer(true); }}>
+            aria-pressed={inspected?.node.id === item.node.id} onClick={(event) => { setSelected(item.node.id); if (mobile) { drawerTrigger.current = event.currentTarget; setDrawer(true); } }}>
             <strong>{item.node.label}</strong><span>{item.node.type} · {item.direct ? "Direct" : "Indirect"} · {item.node.criticality || "UNSPECIFIED"}</span>
           </button>) : <p className="empty-inline">No matching dependencies. Coverage may be incomplete.</p>}
         </div>
-        {inspected && <aside className={"explorer-inspector" + (drawer ? " drawer-open" : "")} aria-label="Impact details" tabIndex={-1}
-          onKeyDown={(event) => { if (event.key === "Escape") setDrawer(false); }}>
-          <button className="button secondary inspector-close" onClick={() => setDrawer(false)}>Close details</button>
+        {inspected && !mobile && <aside className="explorer-inspector" aria-label="Impact details">
           <h3>Impact details</h3><ImpactEntry impact={inspected} graph={graph} />
         </aside>}
+        {inspected && mobile && drawer && <Dialog title="Impact details" description="Inspect the recorded dependency and its evidence."
+          className="dialog-drawer" onClose={closeDrawer}>
+          <ImpactEntry impact={inspected} graph={graph} />
+        </Dialog>}
       </div>
     </> : <p className="empty-inline">No contract changes detected.</p>}
     {exporting && <ExportPreview graph={graph} comparison={comparison} simulated={simulated} close={() => setExporting(false)} />}
