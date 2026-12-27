@@ -62,6 +62,16 @@ export const intelligenceStore = {
   comparisons: (apiId?: string) => read<Comparison>("comparisons", apiId),
   saveVersions: (versions: SpecVersion[]) => write("versions", versions),
   saveComparison: (comparison: Comparison) => write("comparisons", [comparison]),
+  async saveAnalysis(versions: SpecVersion[], comparison: Comparison) {
+    const db = await openDatabase();
+    return new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(["versions", "comparisons"], "readwrite");
+      for (const version of versions) tx.objectStore("versions").put(version);
+      tx.objectStore("comparisons").put(comparison);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(new Error("Analysis could not be saved. Check browser storage capacity.")); };
+    });
+  },
   clear: async () => {
     const db = await openDatabase();
     return new Promise<void>((resolve, reject) => {

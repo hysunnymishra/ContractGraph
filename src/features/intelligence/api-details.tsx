@@ -91,7 +91,7 @@ export function ApiDetails({ apiId }: { apiId: string }) {
   if (!api) return <div className="empty-inline"><strong>API not found</strong><Link href="/demo/apis" className="text-link">Back to registry</Link></div>;
   return <>
     <Link href="/demo/apis" className="text-link back-link"><ArrowLeft size={15} /> API registry</Link>
-    <div className="page-heading"><div><div className="heading-line"><h1>{api.name}</h1>{apiId === "customer-example" && <span className="demo-badge">Demo API</span>}</div>
+    <div className="page-heading"><div><div className="heading-line"><h1>{api.name}</h1>{(api.demonstration || apiId === "customer-example") && <span className="demo-badge">Demo API</span>}</div>
       <p>{api.provider} · {api.environment}</p></div>
       <label className={"button primary file-button" + (progress ? " disabled" : "")}><FileUp size={17} /> Import specification
         <input type="file" accept=".json,.yaml,.yml" disabled={Boolean(progress)} onChange={(event) => void importFile(event)} />

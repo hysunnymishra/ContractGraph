@@ -6,6 +6,7 @@ import { ArrowLeft, ChevronDown } from "lucide-react";
 import { intelligenceStore } from "@/data/intelligence-store";
 import { countChanges, type Change, type Comparison, type Compatibility } from "@/domain/openapi/types";
 import { formatTimestamp } from "@/components/view-parts";
+import { AnalysisTools } from "./analysis-tools";
 
 const labels: Record<Compatibility, string> = {
   BREAKING: "Breaking", REVIEW_REQUIRED: "Review required", NON_BREAKING: "Non-breaking",
@@ -27,13 +28,26 @@ function ChangeEvidence({ change, selected, comparisonId }: { change: Change; se
     </div>
   </details>;
 }
-export function ComparisonDetails({ comparisonId, selectedFinding }: { comparisonId: string; selectedFinding?: string }) {
+export function ComparisonDetails({ comparisonId, selectedFinding, initialTab }: { comparisonId: string; selectedFinding?: string; initialTab?: string }) {
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [compatibility, setCompatibility] = useState("All classifications");
+  const [compatibility, setCompatibility] = useState(initialTab === "Breaking changes" ? "BREAKING" : initialTab === "Review required" ? "REVIEW_REQUIRED" : initialTab === "Compatible changes" ? "NON_BREAKING" : "All classifications");
   const [severity, setSeverity] = useState("All severities");
   const [operation, setOperation] = useState("All operations");
+  const [visibleCount, setVisibleCount] = useState(40);
+  const tabs = ["Summary", "Breaking changes", "Review required", "Compatible changes", "Affected dependencies", "Regression tests", "Export"];
+  const [tab, setTab] = useState(initialTab && tabs.includes(initialTab) ? initialTab : "Summary");
+  const [finding, setFinding] = useState(selectedFinding);
+  function selectFinding(id: string) {
+    setFinding(id);
+    const url = new URL(window.location.href); url.searchParams.set("finding", id); window.history.replaceState(null, "", url);
+  }
+  function selectTab(next: string) {
+    setTab(next);
+    setCompatibility(next === "Breaking changes" ? "BREAKING" : next === "Review required" ? "REVIEW_REQUIRED" : next === "Compatible changes" ? "NON_BREAKING" : "All classifications");
+    const url = new URL(window.location.href); url.searchParams.set("tab", next); window.history.replaceState(null, "", url);
+  }
   useEffect(() => {
     let active = true;
     void intelligenceStore.comparisons().then((records) => {
@@ -54,6 +68,8 @@ export function ComparisonDetails({ comparisonId, selectedFinding }: { compariso
     <Link href="/demo/changes" className="text-link back-link"><ArrowLeft size={15} /> Change history</Link>
     <div className="page-heading"><div><h1>Version comparison</h1><p>{comparison.apiName} · {comparison.fromVersion} → {comparison.toVersion} · {formatTimestamp(comparison.createdAt)}</p></div>
       <div className="action-group"><Link className="button secondary" href={"/demo/tests?comparison=" + encodeURIComponent(comparison.id)}>Generate regression tests</Link><Link className="button primary" href={"/demo/changes/" + comparison.id + "/impact"}>Analyze impact</Link></div></div>
+    <div className="analysis-tabs" aria-label="Analysis sections">{tabs.map(item => <button key={item} type="button"
+      aria-pressed={tab === item} onClick={() => selectTab(item)}>{item}</button>)}</div>
     <div className="comparison-summary">
       {([{ label: "Breaking", count: counts.breaking, value: "BREAKING" }, { label: "Review required", count: counts.review, value: "REVIEW_REQUIRED" },
         { label: "Non-breaking", count: counts.nonBreaking, value: "NON_BREAKING" }] as const).map((item) =>
@@ -63,7 +79,7 @@ export function ComparisonDetails({ comparisonId, selectedFinding }: { compariso
       <summary>Schema review notes ({comparison.warnings?.length})</summary>
       <ul>{comparison.warnings?.map((warning) => <li key={warning}>{warning}</li>)}</ul>
     </details>}
-    <section className="panel">
+    {["Affected dependencies", "Regression tests", "Export"].includes(tab) ? <AnalysisTools key={tab} comparison={comparison} tab={tab} initialFinding={finding} onFindingChange={selectFinding} /> : <section className="panel">
       <div className="panel-heading"><div><h2>Change evidence</h2><p>Expand a change to inspect its location, rule and values.</p></div></div>
       <div className="table-toolbar">
         <label className="select-field"><select aria-label="Filter by compatibility" value={compatibility} onChange={(event) => setCompatibility(event.target.value)}>
@@ -76,9 +92,10 @@ export function ComparisonDetails({ comparisonId, selectedFinding }: { compariso
           <option>All operations</option>{operations.map((value) => <option key={value}>{value}</option>)}
         </select></label>
       </div>
-      {filtered.length ? filtered.map((change) => <ChangeEvidence key={change.id} change={change} comparisonId={comparisonId} selected={change.id === selectedFinding} />) :
+      {filtered.length ? filtered.slice(0, visibleCount).map((change) => <ChangeEvidence key={change.id} change={change} comparisonId={comparisonId} selected={change.id === finding} />) :
         <div className="empty-inline"><strong>{comparison.changes.length ? "No matching changes" : "No contract changes detected"}</strong></div>}
-    </section>
+      {filtered.length > visibleCount && <button className="button secondary" onClick={() => setVisibleCount(n => n + 40)}>Show more findings</button>}
+    </section>}
     <div className="detail-footer"><Link className="text-link" href={"/demo/apis/" + encodeURIComponent(comparison.apiId)}>View API versions</Link></div>
   </>;
 }

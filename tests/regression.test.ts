@@ -38,7 +38,7 @@ describe("regression planning", () => {
     const plan = planFor(data);
     const removed = plan.cases.find((c) => c.ruleId === "response.property.remove");
     expect(removed?.generationStatus).toBe("GENERATED");
-    expect(removed?.fixture?.candidate).toBeNull();
+    expect(removed?.fixture?.candidate).toEqual({});
     expect(plan.cases.some((c) => c.generationStatus === "MANUAL_REVIEW_REQUIRED")).toBe(true);
     expect(planFor(data, false).cases.find((c) => c.ruleId === "response.property.remove")?.generationStatus).toBe("MANUAL_REVIEW_REQUIRED");
     expect(planFor(data)).toEqual(plan);

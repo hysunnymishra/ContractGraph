@@ -20,6 +20,7 @@ export type ApiRecord = ApiInput & {
   status: ApiStatus;
   monitored?: boolean;
   specFileName?: string;
+  demonstration?: boolean;
 };
 export type Activity = {
   id: string;

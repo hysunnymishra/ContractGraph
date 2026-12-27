@@ -8,14 +8,14 @@ import { GraphPreview } from "@/features/auth/graph-preview";
 export default function Home() {
   return <div className="landing">
     <header className="landing-nav"><Wordmark /><nav aria-label="Product navigation">
-      <Link href="/demo">Explore demo</Link><Link href="/login">Sign in</Link><Link href="/signup" className="button primary">Get started <ArrowRight size={15}/></Link>
+      <Link href="/demo">Explore demo</Link><Link href="/login">Sign in</Link><Link href="/demo/analyze" className="button primary">Analyze API changes <ArrowRight size={15}/></Link>
     </nav></header>
     <main>
       <section className="landing-hero">
         <div className="hero-copy"><span className="eyebrow">API dependency intelligence</span>
           <h1>Know what breaks before you ship.</h1>
           <p>Detect breaking API changes, trace downstream dependencies, and generate regression tests before they reach production.</p>
-          <div className="hero-actions"><Link href="/signup" className="button primary">Get started <ArrowRight size={17}/></Link><Link href="/demo" className="button secondary">Explore demo</Link></div>
+          <div className="hero-actions"><Link href="/demo/analyze" className="button primary">Analyze API changes <ArrowRight size={17}/></Link><Link href="/demo/analyze?sample=payments" className="button secondary">Try with sample APIs</Link></div>
         </div>
         <GraphPreview preview={paymentPreview()} />
       </section>

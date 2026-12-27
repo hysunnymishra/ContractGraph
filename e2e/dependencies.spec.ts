@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 test("register a component and dependency and reload the graph", async ({ page }) => {
+  await page.goto("/demo/apis");
+  await page.getByRole("button", { name: "Add API", exact: true }).click();
+  const api = page.getByRole("dialog", { name: "Add an API" });
+  await api.getByLabel("API name").fill("Payments API");
+  await api.getByLabel("Provider").fill("Fictional");
+  await api.getByLabel("Base URL").fill("https://example.test/payments");
+  await api.getByRole("button", { name: "Add API" }).click();
   await page.goto("/demo/dependencies");
   await page.getByRole("button", { name: "Add component" }).click();
   const component = page.getByRole("dialog", { name: "Add component" });
@@ -8,7 +15,7 @@ test("register a component and dependency and reload the graph", async ({ page }
   await component.getByRole("button", { name: "Save component" }).click();
   await page.getByRole("button", { name: "Register dependency" }).click();
   const dependency = page.getByRole("dialog", { name: "Register dependency" });
-  await dependency.getByLabel("Source").selectOption("api:stripe");
+  await dependency.getByLabel("Source").selectOption({ label: "Payments API · API" });
   await dependency.getByLabel("Target").selectOption({ label: "Invoice Service · SERVICE" });
   await dependency.getByLabel("Status").selectOption("CONFIRMED");
   await dependency.getByLabel("Evidence description").fill("Invoice processing uses payment records.");

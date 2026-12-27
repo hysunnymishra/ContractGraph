@@ -10,6 +10,7 @@ import { Dialog } from "@/components/dialog";
 
 const navigation = [
   { href: "/demo", label: "Overview", icon: LayoutDashboard },
+  { href: "/demo/analyze", label: "Analyze API changes", icon: Layers3 },
   { href: "/demo/apis", label: "API Registry", icon: Layers3 },
   { href: "/demo/changes", label: "Changes", icon: Activity },
   { href: "/demo/dependencies", label: "Dependencies", icon: GitBranch },
@@ -89,12 +90,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="sidebar-body">
         <div className="section-label">Workspace</div>
         <div className="popover-anchor">
-          <button className="workspace-switch" title="Workspace settings" aria-label="Acme Engineering workspace" onClick={() => toggle("workspace")} aria-expanded={popover === "workspace"}>
+          <button className="workspace-switch" title="Workspace settings" aria-label="Local workspace" onClick={() => toggle("workspace")} aria-expanded={popover === "workspace"}>
             <span className="workspace-icon"><Boxes size={18} /></span>
-            <span className="workspace-text"><strong>Acme Engineering</strong><small>Demo workspace</small></span>
+            <span className="workspace-text"><strong>Local workspace</strong><small>Browser storage</small></span>
             <ChevronDown size={15} />
           </button>
-          {popover === "workspace" && <div className="popover workspace-popover"><strong>Acme Engineering</strong><p>Local demonstration workspace</p><Link href="/demo/settings" onClick={() => { setPopover(null); setMobileOpen(false); }}>Workspace settings <ChevronRight size={14} /></Link></div>}
+          {popover === "workspace" && <div className="popover workspace-popover"><strong>Local workspace</strong><p>Stored in this browser</p><Link href="/demo/settings" onClick={() => { setPopover(null); setMobileOpen(false); }}>Workspace settings <ChevronRight size={14} /></Link></div>}
         </div>
         <div className="section-label nav-label">Platform</div>
         <nav aria-label="Main navigation" className="navigation">

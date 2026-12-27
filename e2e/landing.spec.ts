@@ -20,7 +20,7 @@ test("mobile navigation exposes entry points without overflow", async ({ page })
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Product navigation" });
   await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Get started" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Analyze API changes" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Explore demo" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

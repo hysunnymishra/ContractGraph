@@ -52,7 +52,7 @@ function subscribeMobile(listener: () => void) {
 }
 const mobileSnapshot = () => window.matchMedia(mobileQuery).matches;
 
-export function ImpactExplorer({ graph, comparison, simulated = false, initialFinding }: { graph: DependencyGraph; comparison: Comparison; simulated?: boolean; initialFinding?: string }) {
+export function ImpactExplorer({ graph, comparison, simulated = false, initialFinding, onFindingChange }: { graph: DependencyGraph; comparison: Comparison; simulated?: boolean; initialFinding?: string; onFindingChange?: (id: string) => void }) {
   const [findingId, setFindingId] = useState(comparison.changes.find((item) => item.id === initialFinding)?.id || comparison.changes[0]?.id || "");
   const [criticality, setCriticality] = useState("ALL");
   const [distance, setDistance] = useState("ALL");
@@ -80,7 +80,7 @@ export function ImpactExplorer({ graph, comparison, simulated = false, initialFi
       <button className="button secondary" onClick={() => setExporting(true)}>Export preview</button></div>
     <p className="impact-disclaimer">{uncovered} findings without known downstream matches · {high} high or critical components to review. Recorded dependencies do not prove runtime failure.</p>
     {comparison.changes.length ? <>
-      <label className="field">Schema finding<select value={findingId} onChange={(event) => setFindingId(event.target.value)}>
+      <label className="field">Schema finding<select value={findingId} onChange={(event) => { setFindingId(event.target.value); onFindingChange?.(event.target.value); }}>
         {comparison.changes.map((item) => <option key={item.id} value={item.id}>{item.method.toUpperCase()} {item.path} · {item.explanation}</option>)}</select></label>
       {finding && <div className="impact-item"><CompatibilityBadge value={finding.compatibility} />
         <h3>What changed</h3><p><code>{finding.location}</code></p>

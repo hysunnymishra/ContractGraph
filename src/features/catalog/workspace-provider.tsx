@@ -1,12 +1,12 @@
 "use client";
 
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
-import { demoCatalog } from "@/data/demo";
+import { emptyCatalog } from "@/data/demo";
 import { loadCatalog, saveCatalog, subscribeToCatalog } from "@/data/local-catalog";
 import { apiSchema, type ApiInput, type CatalogState } from "@/domain/catalog";
 import { intelligenceStore } from "@/data/intelligence-store";
 import { customerSamples } from "@/data/customer-samples";
-import type { SpecVersion } from "@/domain/openapi/types";
+import type { Comparison, SpecVersion } from "@/domain/openapi/types";
 import { demoOrdersId, demoOrdersSpecs } from "@/data/orders-demo";
 import { paymentDemoId, paymentSpecs } from "@/data/payments-demo";
 
@@ -24,17 +24,18 @@ type WorkspaceContext = {
   registerOrdersExample: () => Promise<void>;
   registerPaymentsExample: () => Promise<SpecVersion>;
   updateVersion: (version: SpecVersion) => void;
+  saveAnalysis: (versions: SpecVersion[], comparison: Comparison) => Promise<void>;
 };
 const Context = createContext<WorkspaceContext | null>(null);
 type Snapshot = { catalog: CatalogState; ready: boolean; error: string | null };
-const serverSnapshot: Snapshot = { catalog: demoCatalog, ready: false, error: null };
+const serverSnapshot: Snapshot = { catalog: emptyCatalog, ready: false, error: null };
 let snapshot: Snapshot | undefined;
 const listeners = new Set<() => void>();
 
 function readSnapshot(): Snapshot {
   if (!snapshot) {
     try { snapshot = { catalog: loadCatalog(), ready: true, error: null }; }
-    catch { snapshot = { catalog: demoCatalog, ready: true, error: "Local workspace data could not be read. Reset it in Settings to continue." }; }
+    catch { snapshot = { catalog: emptyCatalog, ready: true, error: "Local workspace data could not be read. Export or review browser storage before resetting it." }; }
   }
   return snapshot;
 }
@@ -91,7 +92,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (!persist({
       ...latest, demonstration: true,
       apis: [{ id, name: "Example Customer API", provider: "Example", baseUrl: "https://example.com/customers",
-        environment: "Development", version: versions[1].version, updatedAt: now, status: "Unassessed" }, ...latest.apis],
+        environment: "Development", version: versions[1].version, updatedAt: now, status: "Unassessed", demonstration: true }, ...latest.apis],
       activity: [{ id: crypto.randomUUID(), apiId: id, apiName: "Example Customer API", kind: "API added", detail: "Demonstration specifications imported", createdAt: now }, ...latest.activity],
     })) throw new Error("The example workspace could not be saved.");
     setNotice("Example API and its two versions are ready.");
@@ -103,6 +104,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       activity: [{ id: crypto.randomUUID(), apiId: version.apiId, apiName: latest.apis.find((api) => api.id === version.apiId)?.name || "API",
         kind: "Schema updated", detail: "Imported specification " + version.version, createdAt: version.importedAt }, ...latest.activity],
     });
+  }
+  async function saveAnalysis(versions: SpecVersion[], comparison: Comparison) {
+    if (!ready || error || versions.length !== 2) throw new Error("Browser storage is unavailable.");
+    await intelligenceStore.saveAnalysis(versions, comparison);
+    const latest = readSnapshot().catalog;
+    const now = new Date().toISOString();
+    if (!persist({ ...latest, apis: [{ id: comparison.apiId, name: comparison.apiName, provider: "Local import",
+      baseUrl: "", environment: "Development", version: versions[1].version,
+      updatedAt: now, status: "Unassessed" }, ...latest.apis],
+      activity: [{ id: crypto.randomUUID(), apiId: comparison.apiId, apiName: comparison.apiName,
+        kind: "Schema updated", detail: "Compared two local specifications", createdAt: now }, ...latest.activity] }))
+      throw new Error("The catalog could not be saved. The comparison may still be available in change history.");
   }
   async function registerOrdersExample() {
     if (readSnapshot().catalog.apis.some((api) => api.id === demoOrdersId)) return;
@@ -122,7 +135,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const now = new Date().toISOString();
     if (!persist({ ...latest, demonstration: true, apis: [{
       id: demoOrdersId, name: "Orders API", provider: "Fictional example", baseUrl: "https://example.com/orders",
-      environment: "Development", version: versions[1].version, status: "Unassessed", updatedAt: now,
+      environment: "Development", version: versions[1].version, status: "Unassessed", demonstration: true, updatedAt: now,
     }, ...latest.apis] })) throw new Error("The example API could not be saved.");
   }
   async function registerPaymentsExample() {
@@ -143,11 +156,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       kind: "Breaking change", detail: "Fictional response property removed", createdAt: new Date().toISOString(),
     }, ...latest.activity], apis: [{ id: paymentDemoId, name: "Payment Processing API",
       provider: "Fictional example", baseUrl: "https://example.com/payments", environment: "Development",
-      version: "2.0.0", status: "Unassessed", updatedAt: new Date().toISOString() }, ...latest.apis.filter((api) => api.id !== paymentDemoId)] }))
+      version: "2.0.0", status: "Unassessed", demonstration: true, updatedAt: new Date().toISOString() }, ...latest.apis.filter((api) => api.id !== paymentDemoId)] }))
       throw new Error("The fictional example could not be saved.");
     return versions[0];
   }
-  return <Context.Provider value={{ catalog, ready, error, addApi, modal, setModal, clearDemo, registerExample, registerOrdersExample, registerPaymentsExample, updateVersion, notice, dismissNotice: () => setNotice(null) }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ catalog, ready, error, addApi, modal, setModal, clearDemo, registerExample, registerOrdersExample, registerPaymentsExample, updateVersion, saveAnalysis, notice, dismissNotice: () => setNotice(null) }}>{children}</Context.Provider>;
 }
 
 export function useWorkspace() {

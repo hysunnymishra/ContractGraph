@@ -1,4 +1,4 @@
-import { demoCatalog } from "@/data/demo";
+import { emptyCatalog } from "@/data/demo";
 import type { CatalogState } from "@/domain/catalog";
 
 const key = "contractgraph.catalog.v1";
@@ -13,7 +13,7 @@ export function subscribeToCatalog(callback: () => void) {
 
 export function loadCatalog(): CatalogState {
   const raw = window.localStorage.getItem(key);
-  if (!raw) return demoCatalog;
+  if (!raw) return emptyCatalog;
   const parsed: unknown = JSON.parse(raw);
   if (!parsed || typeof parsed !== "object" || !("apis" in parsed) || !Array.isArray(parsed.apis) ||
     !("activity" in parsed) || !Array.isArray(parsed.activity) || !("demonstration" in parsed) ||

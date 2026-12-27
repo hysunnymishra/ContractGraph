@@ -34,7 +34,7 @@ function ExportDialog({ plan, close }: { plan: RegressionTestPlan; close: () => 
   </Dialog>;
 }
 
-function PlanBuilder({ comparison, versions, close, saved, initial }: {
+export function PlanBuilder({ comparison, versions, close, saved, initial }: {
   comparison: Comparison; versions: SpecVersion[]; close: () => void; saved: (plan: RegressionTestPlan) => void; initial?: string;
 }) {
   const { graph, loading, error: graphError } = useDependencyGraph();

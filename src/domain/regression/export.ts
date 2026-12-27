@@ -31,7 +31,7 @@ function matches(value: unknown, schema: Schema): boolean {
   }
   if (record(value)) {
     const properties = record(schema.properties) ? schema.properties : {};
-    if (Array.isArray(schema.required) && schema.required.some((key) => typeof key === "string" && !(key in value))) return false;
+    if (Array.isArray(schema.required) && schema.required.some((key) => typeof key === "string" && !Object.hasOwn(value, key))) return false;
     if (typeof schema.minProperties === "number" && Object.keys(value).length < schema.minProperties ||
       typeof schema.maxProperties === "number" && Object.keys(value).length > schema.maxProperties) return false;
     for (const [key, child] of Object.entries(value)) {
@@ -60,8 +60,7 @@ export function exportPlan(plan: RegressionTestPlan): TestExport {
   generated.forEach((c, i) => {
     const n = String(i + 1).padStart(3, "0");
     const data = { synthetic: true, baseline: c.fixture!.baseline, candidate: c.fixture!.candidate,
-      schema: c.assertion!.schema, candidateSchema: c.assertion!.candidateSchema,
-      candidatePresent: !c.assertion!.requiresPresence };
+      schema: c.assertion!.schema, candidateSchema: c.assertion!.candidateSchema };
     add("fixture-" + n + ".json", JSON.stringify(data, null, 2) + "\n");
     add("scenario-" + n + ".test.ts", "// Source finding reference " + reference(c.findingId) + "\n" + testSource + `
 const fixture: unknown = JSON.parse(readFileSync(new URL("./fixture-${n}.json", import.meta.url), "utf8"));
@@ -71,7 +70,6 @@ const candidateSchema = fixture.candidateSchema;
 const candidate = process.env.CG_FIXTURE === "candidate";
 describe("Scenario ${n} · ${safeRule(c.ruleId)}", () => {
   it("preserves the expected contract behavior", () => {
-    expect(candidate ? fixture.candidatePresent !== false : true, "Required value must be present").toBe(true);
     const schema = candidate ? candidateSchema : baselineSchema;
     expect(matches(candidate ? fixture.candidate : fixture.baseline, schema), "Fixture must satisfy contract constraints").toBe(true);
   });

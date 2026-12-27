@@ -142,23 +142,14 @@ export function generatePlan(input: {
     const manual = (reason: string) => { cases.push({ ...base, limitations: [reason] }); };
     if (change.compatibility === "NON_BREAKING") { manual("No regression assertion is justified by this non-breaking finding alone."); continue; }
     if (change.ruleId === "surface.remove") {
-      cases.push({ ...base, kind: "PROVIDER", generationStatus: "GENERATED",
-        expectedBehavior: "The previously available API surface remains present.",
-        assertion: { kind: "value", schema: { type: "boolean", const: true }, candidateSchema: { type: "boolean", const: true }, requiresPresence: false },
-        fixture: { synthetic: true, baseline: true, candidate: false },
-        limitations: ["Replace the presence flag with the result of inspecting a sanitized contract. Verify live availability separately."] });
+      manual("Verify the removed endpoint with a real provider or a sanitized contract integration test.");
       continue;
     }
     if (change.ruleId === "response.remove") {
       manual("Endpoint availability, status behavior and request handling require a real provider or integration harness."); continue;
     }
     if (change.ruleId === "parameter.required.add" || change.ruleId === "body.required.add") {
-      cases.push({ ...base, kind: "PROVIDER", generationStatus: "GENERATED",
-        expectedBehavior: "Previously valid requests remain accepted.",
-        assertion: { kind: "value", schema: { type: "object" },
-          candidateSchema: { type: "object", properties: { value: {} }, required: ["value"] }, requiresPresence: false },
-        fixture: { synthetic: true, baseline: {}, candidate: {} },
-        limitations: ["Models omission of the new required input. Verify actual request serialization against the provider."] });
+      manual("Verify the new required input against the actual request serialization and provider.");
       continue;
     }
     if (change.ruleId === "schema.complex" || before?.uncertain || after?.uncertain || direction === "neutral") {
@@ -202,8 +193,19 @@ export function generatePlan(input: {
       if (direction === "request") requestSample = example;
       else responseSample = example;
     }
+    if (removed) {
+      const property = decode(change.location.split("/properties/").at(-1) || "");
+      if (!safeKey(property)) { manual("The original field name cannot be safely included in an exported test."); continue; }
+      // Inspect the original field on a synthetic response object, including nullable values.
+      const expected: Shape = { type: "object", properties: { [property]: oldShape }, required: [property] };
+      cases.push({ ...base, kind: relevant.length ? "CONSUMER" : "PROVIDER", generationStatus: "GENERATED",
+        expectedBehavior: "The response must retain the originally required value.",
+        assertion: { kind: "value", schema: expected, candidateSchema: expected, requiresPresence: true },
+        fixture: { synthetic: true, baseline: { [property]: baseline }, candidate: {} },
+        limitations: ["For nested fields, replace the synthetic object with the relevant sanitized response section."] });
+      continue;
+    }
     const assertionShape = { ...oldShape };
-    if (removed && relevant.some((e) => e.requiresPresence)) assertionShape.requiredPresence = true;
     const candidateShape = direction === "request" && newShape ? newShape : assertionShape;
     cases.push({ ...base, kind: relevant.length ? "CONSUMER" : "PROVIDER", generationStatus: "GENERATED",
       expectedBehavior: direction === "request" ? "Previously valid requests remain accepted." : "Responses satisfy the original expectation.",

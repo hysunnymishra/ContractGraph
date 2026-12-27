@@ -2,13 +2,32 @@
 
 import { Activity, AlertTriangle, ArrowUpRight, Boxes, GitBranch, Layers3, RefreshCw } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useWorkspace } from "@/features/catalog/workspace-provider";
-import { summarizeCatalog } from "@/domain/catalog";
-import { ActivityList, PageHeading, TextLink } from "@/components/view-parts";
+import { PageHeading, TextLink, formatTimestamp } from "@/components/view-parts";
+import { intelligenceStore } from "@/data/intelligence-store";
+import { countChanges, type Comparison } from "@/domain/openapi/types";
 
 export default function Dashboard() {
   const { catalog, setModal } = useWorkspace();
-  const stats = summarizeCatalog(catalog);
+  const [comparisons, setComparisons] = useState<Comparison[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void intelligenceStore.comparisons().then(items => {
+      if (active) setComparisons(items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    }).catch(() => { if (active) setError("Comparison history could not be loaded."); });
+    return () => { active = false; };
+  }, [catalog]);
+  const breaking = comparisons.reduce((sum, c) => sum + countChanges(c.changes).breaking, 0);
+  const changed = new Set(comparisons.filter(c => c.changes.length).map(c => c.apiId)).size;
+  const firstBreaking = comparisons.find(c => countChanges(c.changes).breaking > 0);
+  const assessed = new Set(comparisons.map(c => c.apiId));
+  const stats = { total: catalog.apis.length, changed, breaking,
+    attention: new Set(comparisons.filter(c => countChanges(c.changes).breaking).map(c => c.apiId)).size,
+    warning: new Set(comparisons.filter(c => countChanges(c.changes).review).map(c => c.apiId)).size,
+    healthy: [...assessed].filter(id => !comparisons.some(c => c.apiId === id && (countChanges(c.changes).breaking || countChanges(c.changes).review))).length,
+    unassessed: catalog.apis.filter(api => !assessed.has(api.id)).length };
   const metrics = [
     { label: "Registered APIs", value: stats.total, note: "Across your workspace", icon: Layers3, color: "indigo" },
     { label: "APIs with changes", value: stats.changed, note: "With recorded changes", icon: RefreshCw, color: "blue" },
@@ -21,17 +40,22 @@ export default function Dashboard() {
     { label: "Unassessed", value: stats.unassessed, color: "unassessed" },
   ];
   return <>
-    <PageHeading title="Workspace overview" description="Review your local API catalog and recorded contract changes." action={() => setModal("add")} demo={catalog.demonstration} />
+    <PageHeading title="Workspace overview" description="Review your local API catalog and saved contract comparisons." action={() => setModal("add")} />
+    <Link className="button primary" href="/demo/analyze">Analyze API changes</Link>
+    {error && <p role="alert" className="error-banner">{error}</p>}
     <section className="metric-grid" aria-label="Workspace metrics">
-      {metrics.map(({ label, value, note, icon: Icon, color }) => <div className="metric-card" key={label}>
+      {metrics.map(({ label, value, note, icon: Icon, color }) => <Link className="metric-card" key={label}
+        href={label === "Registered APIs" ? "/demo/apis" : label === "Breaking changes" && firstBreaking ? "/demo/changes/" + firstBreaking.id : "/demo/changes"}>
         <div className={"metric-icon " + color}><Icon size={19} strokeWidth={1.8} /></div>
         <div className="metric-label">{label}</div><div className="metric-value">{value}</div><div className="metric-note">{note}</div>
-      </div>)}
+      </Link>)}
     </section>
     <div className="dashboard-grid">
       <section className="panel activity-panel">
         <div className="panel-heading"><div><h2>Recent activity</h2><p>Latest events across your API catalog</p></div><TextLink href="/demo/changes">View changes</TextLink></div>
-        <ActivityList items={catalog.activity.slice(0, 5)} />
+        {comparisons.length ? <div className="activity-list">{comparisons.slice(0, 5).map(c => <Link className="activity-row" key={c.id} href={"/demo/changes/" + c.id}>
+          <span className="activity-copy"><strong>{c.apiName}{catalog.apis.find(api => api.id === c.apiId)?.demonstration ? " · Fictional sample" : ""}</strong><span>{c.fromVersion} → {c.toVersion} · {countChanges(c.changes).breaking} breaking</span></span>
+          <time>{formatTimestamp(c.createdAt)}</time></Link>)}</div> : <div className="empty-inline"><strong>No saved comparisons</strong><p>Analyze two specifications to see findings here.</p></div>}
       </section>
       <section className="panel health-panel">
         <div className="panel-heading"><div><h2>API health</h2><p>Current catalog status</p></div><Activity size={19} className="subtle-icon" /></div>
