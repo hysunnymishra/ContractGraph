@@ -42,7 +42,7 @@ export default function Home() {
         <div className="cg-section-head"><h2>From a contract change to a release decision.</h2><p>A single investigation, from finding to evidence to the next action.</p></div>
         <div className="cg-method-grid">
           <article><FileCode2 size={24}/><h3>Detect the change</h3><p>See removed fields, changed types and compatibility findings with old and new values.</p>
-            <div className="cg-example"><code>GET /payments</code><span className="cg-removed">− payment_status</span><small>Required response property removed</small></div></article>
+            <div className="cg-example"><code>GET /payments</code><span className="cg-removed">− payment_status</span><small>Response property removed</small></div></article>
           <article><GitBranch size={24}/><h3>Understand the impact</h3><p>Follow registered relationships to direct consumers and possible downstream effects.</p>
             <div className="cg-example cg-path"><span>Payments API</span><span>↓</span><span>Payment service <small>Direct</small></span><span>↓</span><span>Checkout workflow <small>Potential</small></span></div></article>
           <article><FlaskConical size={24}/><h3>Verify what matters</h3><p>Generate focused, offline regression checks and review cases that need manual testing.</p>

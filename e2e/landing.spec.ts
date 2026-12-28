@@ -5,11 +5,13 @@ test("simulates and resets a fictional field change", async ({ page }) => {
   await expect(page.getByText("Original contract")).toBeVisible();
   await page.getByRole("button", { name: "Simulate API change" }).click();
   await expect(page.getByText("Removed", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Payment Service/ })).toContainText("Direct");
-  await expect(page.getByRole("button", { name: /Checkout Workflow/ })).toContainText("Potential");
-  await expect(page.getByRole("button", { name: /Refund Workflow/ })).toContainText("Potential");
-  await page.getByRole("button", { name: /Reporting Integration/ }).click();
-  await expect(page.getByText("No field dependency connects", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Service Payment Service/ })).toContainText("Direct");
+  await expect(page.getByRole("button", { name: /^Workflow Checkout Workflow/ })).toContainText("Indirect impact");
+  await expect(page.getByRole("button", { name: /^Service Refund Service/ })).toContainText("No field match");
+  await page.getByRole("button", { name: /^Service Refund Service/ }).click();
+  await expect(page.getByText("No matching field dependency connects", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: /^Workflow Checkout Workflow/ }).click();
+  await expect(page.getByText("A registered downstream relationship", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Reset demonstration" }).click();
   await expect(page.getByText("Original contract")).toBeVisible();
   await expect(page.getByText("Removed", { exact: true })).toHaveCount(0);
@@ -23,6 +25,10 @@ test("mobile navigation exposes entry points without overflow", async ({ page })
   await expect(nav.getByRole("link", { name: "Sign up" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Analyze API changes" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Explore demo" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Simulate API change" }).click();
+  await expect(page.getByRole("button", { name: /^Service Payment Service/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Service Refund Service/ })).toContainText("No field match");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

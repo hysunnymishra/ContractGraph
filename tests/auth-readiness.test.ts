@@ -43,8 +43,11 @@ describe("authentication readiness",()=>{
   it("computes field-specific impact without highlighting unrelated integrations",()=>{
     const preview = paymentPreview();
     expect(preview.field).toBe("payment_status");
-    expect(preview.impacts.map(i=>i.label)).toEqual(expect.arrayContaining(["Payment Service","Checkout Workflow","Refund Workflow"]));
+    expect(preview.impacts.map(i=>i.label)).toEqual(expect.arrayContaining(["Payment Service","Checkout Workflow","Order Confirmation Workflow"]));
     expect(preview.impacts.map(i=>i.id)).not.toContain("payment-demo-unrelated");
+    expect(preview.impacts.map(i=>i.id)).not.toContain("payment-demo-refund");
+    expect(preview.impacts.find(i=>i.id === "payment-demo-service")?.direct).toBe(true);
+    expect(preview.impacts.find(i=>i.id === "payment-demo-checkout")?.direct).toBe(false);
     expect(preview.impacts.map(i=>i.id)).not.toContain("payment-demo-reporting");
   });
 });

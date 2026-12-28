@@ -1,32 +1,34 @@
-# Netlify deployment preparation
+# Netlify deployment
 
-Use Netlify's automatic Next.js adapter with the full server runtime. The App Router, SSR, Server Actions, route handlers, dynamic routes and static assets use the normal `next build` output. Do not configure `output: export` or run `next export`. The adapter handles functions, assets and routing. The application uses `src/proxy.ts` for Supabase cookie refresh; protected routes also verify users server-side. Verify cookie refresh and redirects on the deployed runtime before launch.
+**Production:** [contractgraph.netlify.app](https://contractgraph.netlify.app/)  
+**Source:** [hysunnymishra/ContractGraph](https://github.com/hysunnymishra/ContractGraph)
+
+The public product runs without sign-in or a cloud workspace. OpenAPI analysis, dependency registration and test generation run in the browser. No Supabase configuration is required for the public analyzer.
 
 ## Build settings
 
-- Base directory is the repository root.
-- Build command is `pnpm build`.
-- Publish directory is `.next`, as detected by Netlify's Next.js integration.
-- Node.js is 24. The `packageManager` field pins pnpm and `pnpm-lock.yaml` is committed.
-- Keep automatic Next.js adapter detection enabled. No extra adapter package or static export is needed.
+- Base directory: repository root.
+- Build command: `pnpm build`.
+- Publish directory: `.next`, as detected by Netlify's Next.js integration.
+- Node.js: 24. The `packageManager` field pins pnpm; `pnpm-lock.yaml` is committed.
+- Keep Netlify's automatic Next.js adapter detection enabled. Do not set `output: export` or run `next export`; legacy redirect routes and dynamic workspace routes use the Next.js runtime.
 
-Netlify documents [Next.js support](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/) and [dependency detection](https://docs.netlify.com/build/configure-builds/manage-dependencies/). The adapter supports middleware with limitations for Node.js filesystem and native addons. The proxy uses request cookies and the Supabase client without filesystem access.
+Existing production settings do not need to change for the landing page or browser-local workflow. Deploy previews may be protected by Netlify independently of the public site.
 
-## Environment variables
+## Environment configuration
 
-Configure values in the Netlify environment settings. Make variables available to builds and server functions. Never commit environment values.
+The public product can build and work with no Supabase or authentication environment variables. Existing hosted Supabase projects and migration history are not deleted by the account-free redesign. Historical auth code is not part of the supported public experience.
 
-| Name | Visibility | Purpose |
-| --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Public | Hosted Supabase project origin |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public | Supabase publishable key |
-| `APP_URL` | Server-only | Canonical HTTPS application origin without a path |
-| `AUTH_FLOW_SECRET` | Server-only | Stable cryptographically random signing secret meeting the application's validation requirements |
+Do not commit secrets or real environment files. If maintaining historical database/auth development, use a separate local or explicitly authorized development project; never expose service-role keys or signing secrets to browser code. Do not enable hosted authentication merely to run the analyzer. Refer to [Database security](database-security.md) before changing database access.
 
-Use the production HTTPS origin for `APP_URL`. Generate the signing secret securely outside the repository. Public variables are inlined at build time, so rebuild after changing them. Configure Supabase's Site URL and exact callback and confirmation redirect allowlist for that origin before enabling hosted authentication.
+## Release checks
 
-Netlify environment values can be inherited across deploy contexts. Set these variables for Production only, or use a separate Supabase project and signing secret for explicitly authorized previews. Remove global values and ensure deploy previews and branch deploys cannot inherit production values. With variables absent, authentication fails closed and the local demo remains available. See [Netlify environment contexts](https://docs.netlify.com/build/environment-variables/overview/).
+1. Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`.
+2. Run the Playwright suite (install Chromium with `pnpm exec playwright install chromium` first).
+3. Verify the public homepage, simulation and reset at desktop and mobile widths.
+4. Open the payment example, inspect change evidence, trace the field impact and generate a test plan. Preview and download a sanitized package.
+5. Verify legacy account paths such as `/login` and `/signup` redirect to `/demo/analyze`.
+6. Test a custom JSON/YAML upload, persistence on refresh and the supported export flow.
+7. If a production release has a serious regression, use Netlify's previous successful deploy or revert the relevant Git commit; avoid force-pushing the production branch.
 
-## Launch checks
-
-Confirm the build runs with Node 24 and the pinned pnpm version. Check signup, confirmation, recovery, cookie refresh and sign-out against the intended project with authorized test recipients. Check Supabase email limits and redirect settings. Hosted behavior has not been verified by the local build. The authenticated dashboard currently exposes organizations and workspaces; intelligence data remains browser-local in the demo.
+See [Netlify's Next.js guidance](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/) and [environment-variable documentation](https://docs.netlify.com/build/environment-variables/overview/) for platform details.
