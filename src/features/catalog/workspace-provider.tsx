@@ -110,9 +110,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     await intelligenceStore.saveAnalysis(versions, comparison);
     const latest = readSnapshot().catalog;
     const now = new Date().toISOString();
-    if (!persist({ ...latest, apis: [{ id: comparison.apiId, name: comparison.apiName, provider: "Local import",
-      baseUrl: "", environment: "Development", version: versions[1].version,
-      updatedAt: now, status: "Unassessed" }, ...latest.apis],
+    const existing = latest.apis.find(api => api.id === comparison.apiId);
+    const updated = existing
+      ? { ...existing, version: versions[1].version, updatedAt: now }
+      : { id: comparison.apiId, name: comparison.apiName, provider: "Local import",
+          baseUrl: "", environment: "Development" as const, version: versions[1].version,
+          updatedAt: now, status: "Unassessed" as const };
+    const apis = existing ? latest.apis.map(api => api.id === comparison.apiId ? updated : api) : [updated, ...latest.apis];
+    if (!persist({ ...latest, apis,
       activity: [{ id: crypto.randomUUID(), apiId: comparison.apiId, apiName: comparison.apiName,
         kind: "Schema updated", detail: "Compared two local specifications", createdAt: now }, ...latest.activity] }))
       throw new Error("The catalog could not be saved. The comparison may still be available in change history.");

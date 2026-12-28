@@ -1,44 +1,60 @@
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowRight, GitBranch, Layers3, FlaskConical } from "lucide-react";
-import { Wordmark } from "@/features/auth/frame";
+import { ArrowRight, ArrowUpRight, FileCode2, GitBranch, FlaskConical, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { BrandMark } from "@/components/app-shell";
 import { paymentPreview } from "@/features/landing/payment-preview";
 import { GraphPreview } from "@/features/auth/graph-preview";
 
+const repo = "https://github.com/hysunnymishra/ContractGraph";
+function Brand() {
+  return <Link href="/" className="cg-wordmark" aria-label="ContractGraph home"><BrandMark/><span>Contract<span>Graph</span></span></Link>;
+}
 export default function Home() {
-  return <div className="landing">
-    <header className="landing-nav"><Wordmark /><nav aria-label="Product navigation">
-      <Link href="/demo">Explore demo</Link><Link href="/login">Sign in</Link><Link href="/demo/analyze" className="button primary">Analyze API changes <ArrowRight size={15}/></Link>
-    </nav></header>
-    <main>
-      <section className="landing-hero">
-        <div className="hero-copy"><span className="eyebrow">API dependency intelligence</span>
-          <h1>Know what breaks before you ship.</h1>
-          <p>Compare OpenAPI specifications, detect breaking changes, trace affected dependencies, and generate executable regression tests.</p>
-          <div className="hero-actions"><Link href="/demo/analyze" className="button primary">Analyze API changes <ArrowRight size={17}/></Link><Link href="/demo/analyze?sample=payments" className="button secondary">Try with sample APIs</Link></div>
-          <p className="hero-assurance">No signup required · Browser-local processing · OpenAPI 3.0 and 3.1</p>
+  return <div className="cg-home">
+    <header className="cg-header">
+      <Brand/>
+      <nav aria-label="Product navigation">
+        <Link className="cg-nav-link" href="/demo/analyze?sample=payments">Explore demo</Link>
+        <a className="cg-nav-link" href={repo} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={14}/></a>
+        <Link href="/demo/analyze" className="cg-btn cg-btn-dark">Analyze API changes <ArrowRight size={16}/></Link>
+      </nav>
+    </header>
+    <main id="main-content">
+      <section className="cg-hero">
+        <div className="cg-hero-copy">
+          <div className="cg-kicker"><span className="cg-status-dot"/> API change impact analysis</div>
+          <h1>Know what breaks <em>before you ship.</em></h1>
+          <p>Compare two API contracts, trace changes to the services that use them, and generate regression checks before your next release.</p>
+          <div className="cg-actions">
+            <Link href="/demo/analyze" className="cg-btn cg-btn-green">Analyze API changes <ArrowRight size={18}/></Link>
+            <Link href="/demo/analyze?sample=payments" className="cg-btn cg-btn-outline">Try with sample APIs</Link>
+          </div>
+          <div className="cg-assurance"><ShieldCheck size={18}/><span>No account. Your specifications stay in your browser.</span></div>
         </div>
-        <GraphPreview preview={paymentPreview()} />
+        <div className="cg-live-preview"><GraphPreview preview={paymentPreview()}/></div>
       </section>
-      <section className="landing-capabilities"><span className="eyebrow">Product capabilities</span><h2>From schema change to downstream impact</h2>
-        <div className="capability-grid">
-          {[
-            { icon: Layers3, title: "Catch breaking API changes", text: "Compare OpenAPI versions to identify removed fields, changed types and compatibility risks." },
-            { icon: GitBranch, title: "See which workflows are at risk", text: "Trace registered dependencies from a changed endpoint to downstream services and workflows." },
-            { icon: FlaskConical, title: "Generate executable regression tests", text: "Build test cases from findings, review their evidence and export supported fixtures and assertions." },
-          ].map(({ icon: Icon, title, text }) => <article key={title}><span className="cap-icon"><Icon size={21}/></span><h3>{title}</h3><p>{text}</p></article>)}
+      <section className="cg-format-strip" aria-label="Supported formats">
+        <span><CheckCircle2 size={16}/> OpenAPI 3.0 &amp; 3.1</span>
+        <span><CheckCircle2 size={16}/> JSON &amp; YAML</span>
+        <span><CheckCircle2 size={16}/> Local analysis</span>
+        <span><CheckCircle2 size={16}/> Exportable evidence</span>
+      </section>
+      <section className="cg-method">
+        <div className="cg-section-head"><h2>From a contract change to a release decision.</h2><p>A single investigation, from finding to evidence to the next action.</p></div>
+        <div className="cg-method-grid">
+          <article><FileCode2 size={24}/><h3>Detect the change</h3><p>See removed fields, changed types and compatibility findings with old and new values.</p>
+            <div className="cg-example"><code>GET /payments</code><span className="cg-removed">− payment_status</span><small>Required response property removed</small></div></article>
+          <article><GitBranch size={24}/><h3>Understand the impact</h3><p>Follow registered relationships to direct consumers and possible downstream effects.</p>
+            <div className="cg-example cg-path"><span>Payments API</span><span>↓</span><span>Payment service <small>Direct</small></span><span>↓</span><span>Checkout workflow <small>Potential</small></span></div></article>
+          <article><FlaskConical size={24}/><h3>Verify what matters</h3><p>Generate focused, offline regression checks and review cases that need manual testing.</p>
+            <div className="cg-example"><code>scenario-001.test.ts</code><span className="cg-code"><CheckCircle2 size={15}/> Expected consumer contract</span><small>Export Vitest checks and synthetic fixtures</small></div></article>
         </div>
       </section>
-      <section className="landing-product">
-        <div><span className="eyebrow">Inside the workspace</span><h2>Explore the dependency graph</h2>
-          <p>Inspect a fictional payment integration in the interactive workspace.</p></div>
-        <Link href="/demo/dependencies" aria-label="Explore the local dependency workspace">
-          <Image unoptimized loading="eager" src="/product-demo-preview.png" width={1440} height={900} alt="ContractGraph dependency workspace with a fictional payment graph" />
-        </Link>
+      <section className="cg-privacy">
+        <ShieldCheck size={32}/>
+        <div><h2>Private by design. Useful without an account.</h2><p>Analysis runs in your browser. Results are saved locally, and clearing browser data removes them. Export your evidence before sharing or switching devices.</p><p>Impact depends on registered relationships; unsupported changes and unregistered consumers need review. Synthetic regression checks do not prove live integration correctness.</p></div>
+        <Link href="/demo/analyze" className="cg-btn cg-btn-dark">Start an analysis <ArrowRight size={17}/></Link>
       </section>
-      <section className="landing-cta"><div><h2>Explore a change from contract to workflow</h2><p>Open the local demo to compare versions and inspect downstream impact.</p></div>
-        <Link href="/demo" className="button primary">Open demo <ArrowRight size={16}/></Link></section>
     </main>
-    <footer className="landing-footer"><Wordmark /><span>API dependency intelligence</span></footer>
+    <footer className="cg-footer"><Brand/><div><Link href="/demo/analyze?sample=payments">Try the example</Link><a href={repo} target="_blank" rel="noreferrer">Source &amp; documentation <ArrowUpRight size={13}/></a><Link href="/demo/settings">Local data</Link></div></footer>
   </div>;
 }

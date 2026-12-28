@@ -26,18 +26,18 @@ export default function SettingsPage() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a"); link.href = url; link.download = "contractgraph-workspace.json"; link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch { setError("Workspace backup could not be exported. Your data was not cleared."); }
+    } catch { setError("Workspace data export could not be exported. Your data was not cleared."); }
   }
   return <>
     <PageHeading title="Settings" description="Manage your local workspace preferences." />
     {error && <p className="error-banner" role="alert">{error}</p>}
     <section className="panel settings-panel">
-      <div className="panel-heading"><div><h2>Workspace settings</h2><p>Local demonstration workspace</p></div></div>
-      <div className="settings-row"><span className="workspace-icon"><Boxes size={18} /></span><div><strong>Acme Engineering</strong><p>Workspace name</p></div></div>
+      <div className="panel-heading"><div><h2>Workspace settings</h2><p>Browser-local workspace</p></div></div>
+      <div className="settings-row"><span className="workspace-icon"><Boxes size={18} /></span><div><strong>ContractGraph local workspace</strong><p>Workspace name</p></div></div>
       <div className="settings-row"><div><strong>Browser data</strong><p>{catalog.apis.length} APIs stored in this browser. Clearing removes all local entries.</p></div>
         <button className="button secondary" onClick={() => setConfirm(true)}>Clear workspace</button></div>
-      <div className="settings-row"><div><strong>Workspace backup</strong><p>Download local records as JSON. The backup may contain sensitive contract information.</p></div>
-        <button className="button secondary" onClick={() => void backup()}>Export workspace backup</button></div>
+      <div className="settings-row"><div><strong>Workspace data export</strong><p>Download local records as JSON. The export may contain sensitive contract information. Restoration is not available yet.</p></div>
+        <button className="button secondary" onClick={() => void backup()}>Export workspace data</button></div>
     </section>
     {confirm && <Dialog title="Clear local workspace?" description="This removes API entries, comparisons and dependency data saved in this browser." onClose={() => setConfirm(false)}>
       <div className="dialog-actions"><button className="button secondary" onClick={() => setConfirm(false)}>Cancel</button>

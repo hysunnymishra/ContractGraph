@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Activity, Bell, Boxes, ChevronDown, ChevronRight, Command, GitBranch, LayoutDashboard, Layers3, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings2, X, FlaskConical } from "lucide-react";
+import { Activity, ArrowLeft, ChevronRight, Command, GitBranch, LayoutDashboard, Layers3, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings2, ShieldCheck, X, FlaskConical } from "lucide-react";
 import { useWorkspace } from "@/features/catalog/workspace-provider";
 import { AddApiDialog } from "@/features/catalog/add-api-dialog";
 import { Dialog } from "@/components/dialog";
@@ -39,10 +39,13 @@ function toggleSidebar() {
 
 export function BrandMark({ small = false }: { small?: boolean }) {
   return <span className={small ? "brand-mark small" : "brand-mark"} aria-hidden="true">
-    <svg viewBox="0 0 32 32" fill="none">
-      <path d="M8 10.5 16 6l8 4.5v10L16 25l-8-4.5v-10Z M8 10.5l8 5 8-5 M16 15.5V25" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-      <circle cx="16" cy="6" r="2" fill="currentColor" /><circle cx="8" cy="10.5" r="2" fill="currentColor" />
-      <circle cx="24" cy="10.5" r="2" fill="currentColor" /><circle cx="16" cy="15.5" r="2" fill="currentColor" />
+    <svg viewBox="0 0 64 64" fill="none">
+      <rect width="64" height="64" rx="16" fill="#17243D"/>
+      <path d="M20 15H13V49H20M44 15H51V49H44" stroke="#92E9CE" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M24 32 39 21M24 32 39 43" stroke="#92E9CE" strokeWidth="3" strokeLinecap="round"/>
+      <circle cx="23" cy="32" r="4.5" fill="#F5F8FF"/>
+      <circle cx="39" cy="21" r="4.5" fill="#92E9CE"/>
+      <circle cx="39" cy="43" r="4.5" fill="#92E9CE"/>
     </svg>
   </span>;
 }
@@ -68,7 +71,6 @@ function SearchDialog() {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { catalog, ready, modal, setModal, error, notice, dismissNotice } = useWorkspace();
-  const [popover, setPopover] = useState<"workspace" | "notifications" | "profile" | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = useSyncExternalStore(subscribeSidebar, sidebarSnapshot, () => false);
   const current = navigation.find((item) => activeRoute(pathname, item.href))?.label || "Overview";
@@ -77,30 +79,21 @@ export function AppShell({ children }: { children: ReactNode }) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault(); setModal("search");
       }
-      if (event.key === "Escape") { setPopover(null); setMobileOpen(false); }
+      if (event.key === "Escape") { setMobileOpen(false); }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [setModal]);
-  function toggle(which: typeof popover) { setPopover(popover === which ? null : which); }
   return <div className={"app-shell" + (collapsed ? " sidebar-collapsed" : "")} data-workspace-ready={ready}>
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <aside className={"sidebar" + (mobileOpen ? " mobile-open" : "")}>
       <Link href="/demo" className="brand" aria-label="ContractGraph home" onClick={() => setMobileOpen(false)}><BrandMark /><span>ContractGraph</span></Link>
       <div className="sidebar-body">
-        <div className="section-label">Workspace</div>
-        <div className="popover-anchor">
-          <button className="workspace-switch" title="Workspace settings" aria-label="Local workspace" onClick={() => toggle("workspace")} aria-expanded={popover === "workspace"}>
-            <span className="workspace-icon"><Boxes size={18} /></span>
-            <span className="workspace-text"><strong>Local workspace</strong><small>Browser storage</small></span>
-            <ChevronDown size={15} />
-          </button>
-          {popover === "workspace" && <div className="popover workspace-popover"><strong>Local workspace</strong><p>Stored in this browser</p><Link href="/demo/settings" onClick={() => { setPopover(null); setMobileOpen(false); }}>Workspace settings <ChevronRight size={14} /></Link></div>}
-        </div>
-        <div className="section-label nav-label">Platform</div>
+        <Link href="/demo/analyze" className={"workspace-primary" + (pathname === "/demo/analyze" ? " active" : "")} aria-current={pathname === "/demo/analyze" ? "page" : undefined} onClick={() => setMobileOpen(false)}><Layers3 size={18}/><span>New analysis</span></Link>
+        <div className="section-label nav-label">Workspace</div>
         <nav aria-label="Main navigation" className="navigation">
-          {navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} title={label} aria-label={label} className={activeRoute(pathname, href) ? "nav-link active" : "nav-link"}
-            aria-current={activeRoute(pathname, href) ? "page" : undefined} onClick={() => { setMobileOpen(false); setPopover(null); }}>
+          {navigation.filter(item => item.href !== "/demo/analyze").map(({ href, label, icon: Icon }) => <Link key={href} href={href} title={label} aria-label={label} className={activeRoute(pathname, href) ? "nav-link active" : "nav-link"}
+            aria-current={activeRoute(pathname, href) ? "page" : undefined} onClick={() => setMobileOpen(false)}>
             <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
             {label === "Changes" && catalog.activity.some((item) => item.kind === "Breaking change") && <span className="nav-indicator" />}
           </Link>)}
@@ -110,8 +103,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button className="sidebar-toggle" onClick={toggleSidebar} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
           {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}<span>Collapse sidebar</span>
         </button>
-        <div className="local-indicator"><span /> Local workspace</div>
-        <div className="sidebar-profile"><span className="avatar">CG</span><span><strong>Workspace user</strong><small>Local session</small></span></div>
+        <div className="local-indicator"><ShieldCheck size={16}/> <span className="local-status-copy">Stored on this device</span></div>
+        <Link href="/" className="sidebar-home"><ArrowLeft size={16}/><span>Back to home</span></Link>
       </div>
     </aside>
     <div className="main-column">
@@ -122,18 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <div className="header-actions">
           <button className="header-search" onClick={() => setModal("search")}><Search size={17} /><span>Search workspace</span><kbd><Command size={12} /> K</kbd></button>
-          <div className="popover-anchor">
-            <button className="icon-button notification-button" aria-label="Notifications" aria-expanded={popover === "notifications"} onClick={() => toggle("notifications")}><Bell size={19} />
-              {catalog.activity.some((item) => item.kind === "Breaking change") && <span className="notification-dot" />}</button>
-            {popover === "notifications" && <div className="popover"><strong>Notifications</strong>
-              <p>{catalog.activity.filter((item) => item.kind === "Breaking change").length} breaking changes in this workspace.</p>
-              <Link href="/demo/changes" onClick={() => setPopover(null)}>View changes <ChevronRight size={14} /></Link></div>}
-          </div>
-          <div className="popover-anchor">
-            <button className="profile-button" aria-label="User menu" aria-expanded={popover === "profile"} onClick={() => toggle("profile")}><span className="avatar">CG</span><ChevronDown size={14} /></button>
-            {popover === "profile" && <div className="popover"><strong>Workspace user</strong><p>Local demonstration session</p>
-              <Link href="/demo/settings" onClick={() => setPopover(null)}><Settings2 size={15} /> Settings</Link></div>}
-          </div>
+          <span className="workspace-private"><ShieldCheck size={16}/> Browser-local</span>
         </div>
       </header>
       <main className="main-content">

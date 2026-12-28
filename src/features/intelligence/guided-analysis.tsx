@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWorkspace } from "@/features/catalog/workspace-provider";
+import { intelligenceStore } from "@/data/intelligence-store";
 import { graphCommand } from "@/data/dependency-store";
 import { paymentGraph } from "@/data/payments-demo";
 import type { Comparison, SpecVersion } from "@/domain/openapi/types";
@@ -13,7 +14,8 @@ import { useSpecPreview } from "./use-spec-preview";
 const countLabel = (count: number, noun: string) => count + " " + noun + (count === 1 ? "" : "s");
 export function GuidedAnalysis({ autoSample = false }: { autoSample?: boolean }) {
   const router = useRouter();
-  const { saveAnalysis, registerPaymentsExample, ready, error: storageError } = useWorkspace();
+  const { catalog, saveAnalysis, registerPaymentsExample, ready, error: storageError } = useWorkspace();
+  const [apiId, setApiId] = useState("");
   const [original, setOriginal] = useState<File>();
   const [updated, setUpdated] = useState<File>();
   const originalPreview = useSpecPreview(original);
@@ -41,12 +43,18 @@ export function GuidedAnalysis({ autoSample = false }: { autoSample?: boolean })
     const token = ++operation.current;
     setBusy(true); setError("");
     try {
+      // Explicit selection preserves identity without guessing that equal titles are the same API.
+      const targetId = apiId || crypto.randomUUID();
+      const existing = apiId ? await intelligenceStore.versions(apiId) : [];
+      const reuse = (version: SpecVersion) => existing.find(item => item.hash === version.hash) || version;
+      const before = reuse(originalPreview.version);
+      const after = reuse(updatedPreview.version);
       if (operation.current !== token) return;
       let instance: Worker;
       try { instance = new Worker(new URL("../../domain/openapi/analysis-worker.ts", import.meta.url)); }
       catch { setError("The analysis worker could not start. Reload and retry."); inFlight.current = false; setBusy(false); return; }
       worker.current = instance;
-      const payload = { kind: "compare", apiId: crypto.randomUUID(), original: originalPreview.version, updated: updatedPreview.version };
+      const payload = { kind: "compare", apiId: targetId, original: before, updated: after };
       watchdog.current = window.setTimeout(() => {
         instance.terminate(); worker.current = null; inFlight.current = false; setBusy(false);
         setError("Analysis timed out. Your files are unchanged. Please retry.");
@@ -89,6 +97,13 @@ export function GuidedAnalysis({ autoSample = false }: { autoSample?: boolean })
     <div className="analysis-steps" aria-label="Analysis workflow">Upload <span>→</span> Compare <span>→</span> Explore impact <span>→</span> Generate tests</div>
     <section className="panel guided-panel" onDragOver={event => { event.preventDefault(); }} onDrop={event => { event.preventDefault(); }}>
       <h2>Choose specifications</h2><p>Upload JSON or YAML files up to 5 MB each.</p>
+      <label className="field analysis-api-choice">API identity
+        <select value={apiId} disabled={busy} onChange={event => setApiId(event.target.value)}>
+          <option value="">New API</option>
+          {catalog.apis.filter(api => !api.demonstration).map(api => <option key={api.id} value={api.id}>{api.name} · {api.version}</option>)}
+        </select>
+        <small>Choose an existing API to keep its version history and registered dependencies. Field-level relationships still require review for new versions.</small>
+      </label>
       <div className="upload-grid">{([{ label: "Original specification", hint: "Current or previous API version", file: original, setter: setOriginal },
         { label: "Updated specification", hint: "New or proposed API version", file: updated, setter: setUpdated }]).map(({ label, hint, file, setter }) =>
         <div className="upload-card" key={label} onDragOver={event => event.preventDefault()} onDrop={event => {

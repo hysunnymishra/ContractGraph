@@ -19,22 +19,27 @@ export default function Dashboard() {
     }).catch(() => { if (active) setError("Comparison history could not be loaded."); });
     return () => { active = false; };
   }, [catalog]);
-  const breaking = comparisons.reduce((sum, c) => sum + countChanges(c.changes).breaking, 0);
-  const changed = new Set(comparisons.filter(c => c.changes.length).map(c => c.apiId)).size;
-  const firstBreaking = comparisons.find(c => countChanges(c.changes).breaking > 0);
-  const assessed = new Set(comparisons.map(c => c.apiId));
+  const latest = new Map<string, Comparison>();
+  for (const comparison of comparisons) if (!latest.has(comparison.apiId)) latest.set(comparison.apiId, comparison);
+  const current = catalog.apis.flatMap(api => {
+    const comparison = latest.get(api.id);
+    return comparison ? [comparison] : [];
+  });
+  const breaking = current.reduce((sum, c) => sum + countChanges(c.changes).breaking, 0);
+  const changed = current.filter(c => c.changes.length).length;
+  const firstBreaking = current.find(c => countChanges(c.changes).breaking > 0);
   const stats = { total: catalog.apis.length, changed, breaking,
-    attention: new Set(comparisons.filter(c => countChanges(c.changes).breaking).map(c => c.apiId)).size,
-    warning: new Set(comparisons.filter(c => countChanges(c.changes).review).map(c => c.apiId)).size,
-    healthy: [...assessed].filter(id => !comparisons.some(c => c.apiId === id && (countChanges(c.changes).breaking || countChanges(c.changes).review))).length,
-    unassessed: catalog.apis.filter(api => !assessed.has(api.id)).length };
+    attention: current.filter(c => countChanges(c.changes).breaking > 0).length,
+    warning: current.filter(c => !countChanges(c.changes).breaking && (countChanges(c.changes).review > 0 || Boolean(c.warnings?.length))).length,
+    healthy: current.filter(c => !countChanges(c.changes).breaking && !countChanges(c.changes).review && !c.warnings?.length).length,
+    unassessed: catalog.apis.filter(api => !latest.has(api.id)).length };
   const metrics = [
     { label: "Registered APIs", value: stats.total, note: "Across your workspace", icon: Layers3, color: "indigo" },
-    { label: "APIs with changes", value: stats.changed, note: "With recorded changes", icon: RefreshCw, color: "blue" },
-    { label: "Breaking changes", value: stats.breaking, note: "Requires attention", icon: AlertTriangle, color: "amber" },
+    { label: "APIs with changes", value: stats.changed, note: "Latest saved comparisons", icon: RefreshCw, color: "blue" },
+    { label: "Breaking changes", value: stats.breaking, note: "Latest saved findings", icon: AlertTriangle, color: "amber" },
   ];
   const health = [
-    { label: "Healthy", value: stats.healthy, color: "healthy" },
+    { label: "No detected issues", value: stats.healthy, color: "healthy" },
     { label: "Warning", value: stats.warning, color: "warning" },
     { label: "Breaking", value: stats.attention, color: "breaking" },
     { label: "Unassessed", value: stats.unassessed, color: "unassessed" },
@@ -58,7 +63,7 @@ export default function Dashboard() {
           <time>{formatTimestamp(c.createdAt)}</time></Link>)}</div> : <div className="empty-inline"><strong>No saved comparisons</strong><p>Analyze two specifications to see findings here.</p></div>}
       </section>
       <section className="panel health-panel">
-        <div className="panel-heading"><div><h2>API health</h2><p>Current catalog status</p></div><Activity size={19} className="subtle-icon" /></div>
+        <div className="panel-heading"><div><h2>API health</h2><p>Latest saved comparison per API</p></div><Activity size={19} className="subtle-icon" /></div>
         <div className="health-body">
           <div className="health-total"><strong>{stats.total}</strong><span>APIs in catalog</span></div>
           <div className="health-bar" aria-label="API status distribution">
