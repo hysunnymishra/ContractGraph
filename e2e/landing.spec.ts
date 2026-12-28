@@ -19,8 +19,17 @@ test("mobile navigation exposes entry points without overflow", async ({ page })
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Product navigation" });
-  await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Sign up" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Analyze API changes" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Explore demo" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+for (const path of ["/login", "/signup", "/dashboard", "/onboarding", "/forgot-password", "/reset-password", "/verify-email", "/auth/callback?code=old"]) {
+  test("legacy account route redirects to the local analyzer: " + path, async ({ page }) => {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/demo\/analyze$/);
+    await expect(page.getByRole("heading", { name: "Analyze API changes" })).toBeVisible();
+  });
+}

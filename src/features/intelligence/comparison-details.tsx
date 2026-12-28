@@ -70,7 +70,7 @@ export function ComparisonDetails({ comparisonId, selectedFinding, initialTab }:
   if (error || !comparison) return <p className="error-banner" role="alert">{error || "Comparison not found in this browser."}</p>;
   const counts = countChanges(comparison.changes);
   const operations = [...new Set(comparison.changes.map((item) => (item.method.toUpperCase() + " " + item.path).trim()))].sort();
-  const filtered = comparison.changes.filter((item) =>
+  const filtered = [...comparison.changes].sort((a,b) => ({BREAKING:0,REVIEW_REQUIRED:1,NON_BREAKING:2}[a.compatibility] - {BREAKING:0,REVIEW_REQUIRED:1,NON_BREAKING:2}[b.compatibility])).filter((item) =>
     (compatibility === "All classifications" || item.compatibility === compatibility) &&
     (severity === "All severities" || item.severity === severity) &&
     (operation === "All operations" || (item.method.toUpperCase() + " " + item.path).trim() === operation));
@@ -92,6 +92,7 @@ export function ComparisonDetails({ comparisonId, selectedFinding, initialTab }:
         { label: "Non-breaking", count: counts.nonBreaking, value: "NON_BREAKING" }] as const).map((item) =>
         <div className="metric-card" key={item.value}><CompatibilityBadge value={item.value} /><div className="metric-value">{item.count}</div><div className="metric-note">{item.label} changes</div></div>)}
     </div>
+    <div className="assessment-scope" role="note"><strong>Assessment scope</strong><p>Results cover supported OpenAPI changes, not all production behavior. Authentication requirements, callbacks, webhooks and response headers are not assessed; unregistered consumer impact remains unknown.</p></div>
     {Boolean(comparison.warnings?.length) && <details className="panel review-notes">
       <summary>Schema review notes ({comparison.warnings?.length})</summary>
       <ul>{comparison.warnings?.map((warning) => <li key={warning}>{warning}</li>)}</ul>

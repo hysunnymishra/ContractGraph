@@ -128,25 +128,12 @@ pnpm dev
 
 Open [localhost:3000/demo/analyze](http://localhost:3000/demo/analyze). To explore the landing page first, visit [localhost:3000](http://localhost:3000).
 
-<details>
-<summary><strong>Optional Supabase setup</strong></summary>
+## Account-free product
 
-Supabase powers email authentication, organization onboarding and workspace access. The analyzer keeps its contracts, comparisons, dependency graph and test plans in the current browser.
+ContractGraph is a browser-local tool: no sign-in, signup or cloud workspace is required. The public site directs visitors straight to analysis. Existing database migrations and historical authentication implementation are retained for development history but are not part of the public product experience; old account URLs redirect to the analyzer.
 
-Use [.env.example](.env.example) as the template for a private `.env.local` file. Keep any existing configuration intact.
+The live site and local analyzer do not require Supabase credentials. Browser data is local to the device and cannot be shared by signing into an account.
 
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Client publishable key |
-| `APP_URL` | Application origin, such as `http://localhost:3000` |
-| `AUTH_FLOW_SECRET` | Server-only signing secret for authentication flows |
-
-Follow the [authentication guide](docs/supabase-auth-configuration.md) for secret generation, redirects and email configuration. Review [database migrations](docs/database-migrations.md) before configuring a new database.
-
-Run `pnpm check:supabase` to check Auth endpoint reachability. Verify sign-in and database authorization separately.
-
-</details>
 
 ## Architecture
 
